@@ -36,7 +36,7 @@ async function openAsClient(email) {
     });
     res = out && out.result;
   } catch (e) {
-    return { ok: false, error: "Couldn't use the Quiqdash tab. Reload it and try again." };
+    return { ok: false, error: "Couldn't use the Quiqdash tab (" + (e.message || e) + "). Reload it and try again." };
   }
   if (!res || !res.ok) {
     if (res && (res.status === 401 || res.status === 403)) {
@@ -58,7 +58,7 @@ async function openAsClient(email) {
     const win = await chrome.windows.create({ url: link.toString(), incognito: true, type: "popup", width: 1280, height: 860, focused: true });
     await chrome.storage.session.set({ lastWin: win.id });
   } catch (e) {
-    return { ok: false, error: "Chrome blocked the private window. In chrome://extensions, open Quiqi's Details, turn on \"Allow in Incognito\", then try again." };
+    return { ok: false, error: "Chrome blocked the private window (" + (e.message || e) + "). In chrome://extensions, open Quiqi's Details, turn on \"Allow in Incognito\", then try again." };
   }
   return { ok: true };
 }

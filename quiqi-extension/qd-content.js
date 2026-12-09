@@ -1,0 +1,68 @@
+// Quiqi panel on Quiqdash order pages (business-ae-beta.quiqup.com/order/<id>).
+// qd-hook.js passes the order's client details; this shows them with an "Open as client" button.
+
+(() => {
+  // Not inside the private window where support is logged in as the client.
+  if (chrome.extension && chrome.extension.inIncognitoContext) return;
+
+  const ORDER_URL = /^\/order\/(\d+)/;
+  let host, shadow, order = null, collapsed = false;
+
+  window.addEventListener("message", (e) => {
+    if (e.source !== window || !e.data || e.data.__quiqi !== "order" || !e.data.order) return;
+    order = e.data.order;
+    show();
+  });
+
+  function currentOrderId() {
+    const m = location.pathname.match(ORDER_URL);
+    return m ? m[1] : null;
+  }
+
+  function show() {
+    const id = currentOrderId();
+    if (!order || !id || order.id !== id) { hide(); return; }
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "quiqi-host";
+      host.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:2147483646;";
+      shadow = host.attachShadow({ mode: "open" });
+      shadow.innerHTML = `<style>${QQRender.STYLES}${QQRender.PANEL_STYLES}</style><div id="wrap"></div>`;
+      document.documentElement.appendChild(host);
+    }
+    render();
+  }
+
+  function hide() {
+    if (host) { host.remove(); host = null; }
+  }
+
+  function render() {
+    const wrap = shadow.getElementById("wrap");
+    if (collapsed) {
+      wrap.innerHTML = `<div class="mini" title="Quiqi: click to open">•ᴗ•</div>`;
+      wrap.firstElementChild.onclick = () => { collapsed = false; render(); };
+      return;
+    }
+    const res = QQRender.orderHtml(order);
+    wrap.innerHTML = `
+      <div class="panel">
+        <div class="head">
+          <div class="face">•ᴗ•</div>
+          <div><div class="title">Quiqi</div><div class="sub">Order ${QQRender.esc(order.id)}</div></div>
+          <div class="btns"><button class="btn" id="min" title="Minimise">–</button></div>
+        </div>
+        <div class="body">${res.markup}</div>
+        <div class="foot">Demo · ${res.client ? "fulfilment client details from the " + QQ_DATA.snapshot + " snapshot" : "client from this order"}</div>
+      </div>`;
+    QQRender.wireCopy(shadow);
+    shadow.getElementById("min").onclick = (e) => { e.stopPropagation(); collapsed = true; render(); };
+  }
+
+  // Quiqdash is a single-page app: hide the panel when you leave the order.
+  setInterval(() => {
+    const onOrder = order && currentOrderId() === order.id;
+    if (host && !onOrder) hide();
+    else if (!host && onOrder) show();
+  }, 1000);
+})();

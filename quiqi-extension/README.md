@@ -15,7 +15,7 @@ It needs no Freshdesk API key and sends nothing anywhere. It reads the text on t
 4. Pin **Quiqi** from the puzzle-piece icon in the toolbar.
 5. Open any ticket in Freshdesk. The panel appears after a second, or click the Quiqi icon.
 
-Chrome will say Quiqi can read and change data on freshdesk.com sites and on business-ae-beta.quiqup.com. Freshdesk is how it reads the ticket text: it only reads, and only when you open a ticket or click the icon. Quiqdash is only used when you click **Open as client**.
+Chrome will say Quiqi can read and change data on freshdesk.com sites and on business-ae-beta.quiqup.com. Freshdesk is how it reads the ticket text: it only reads, and only when you open a ticket or click the icon. On Quiqdash it shows the panel on order pages and is used when you click **Open as client**.
 
 If Developer mode or Load unpacked is greyed out, company Chrome settings block unpacked extensions, and IT would need to allow it.
 
@@ -45,6 +45,12 @@ To update after a change: go to `chrome://extensions` and click the reload icon 
 - If Chrome blocks the private window, go to `chrome://extensions`, open Quiqi's **Details** and turn on **Allow in Incognito**.
 - If the Quiqdash team changes that request, the button will stop working until Quiqi is updated.
 
+**On Quiqdash order pages (v0.9)**
+- Open any order in Quiqdash (`business-ae-beta.quiqup.com/order/<id>`) and the Quiqi panel shows the order's client: name, who placed the order, their Quiqdash login email (with **Copy** and **Open as client**), and for fulfilment clients also the warehouse, WH POC, AM and BDM.
+- Works for every client, not only fulfilment: it reads the client from the order itself.
+- The email comes from the order's data: the Quiqdash user who placed the order. If a Quiqup staff member placed it, Quiqi uses the account's main email instead (fulfilment clients only).
+- How it reads it: Quiqdash loads the order's details in the background; Quiqi watches that one answer (`qd-hook.js`) and takes four fields: account ID, brand name, and the name and email of the user who placed the order. It changes nothing on the page and sends nothing elsewhere.
+
 Order ID extraction was removed in v0.7: it wasn't useful enough.
 
 **Account manager (AM) and BDM**
@@ -72,6 +78,7 @@ Order ID extraction was removed in v0.7: it wasn't useful enough.
 | `content.js` | The panel on Freshdesk pages |
 | `popup.html`, `popup.js` | The paste-and-check window |
 | `core.js` | Client matching and inbound email reading |
+| `qd-hook.js`, `qd-content.js` | The panel on Quiqdash order pages |
 | `background.js` | "Open as client": gets the impersonation link and opens the private window |
 | `render.js` | Shared look of the results |
 | `am-list.js` | Account manager for each fulfilment client (511 accounts, 9 Dec 2026) |

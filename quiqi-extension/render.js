@@ -59,6 +59,28 @@ const QQRender = (() => {
     .qq .imp-msg { display: block; margin-top: 3px; }
   `;
 
+  // The floating panel (Freshdesk tickets and Quiqdash orders).
+  const PANEL_STYLES = `
+    .panel { width: 330px; max-height: 70vh; display: flex; flex-direction: column; background: #f7f4fd; border-radius: 18px;
+             box-shadow: 0 12px 32px rgba(43,35,64,.22), 0 0 0 1px rgba(91,43,181,.12); overflow: hidden;
+             font: 13px -apple-system, "Segoe UI", Roboto, Arial, sans-serif; animation: pop .25s ease-out; }
+    @keyframes pop { from { transform: translateY(12px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+    .head { background: linear-gradient(135deg, #5b2bb5, #7c4ddb); color: #fff; padding: 10px 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+    .face { width: 34px; height: 34px; border-radius: 10px; background: #fff; color: #5b2bb5; display: grid; place-items: center;
+            font: 700 13px ui-monospace, Consolas, monospace; box-shadow: inset 0 -3px 0 #e4d8fb; flex: none; }
+    .title { font-weight: 700; font-size: 14px; }
+    .sub { font-size: 11px; opacity: .85; }
+    .btns { margin-left: auto; display: flex; gap: 4px; }
+    .btn { background: rgba(255,255,255,.18); border: 0; color: #fff; border-radius: 8px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
+    .btn:hover { background: rgba(255,255,255,.3); }
+    .body { padding: 2px 12px 10px; overflow: auto; }
+    .foot { font-size: 10.5px; color: #8a7fa8; padding: 6px 12px 9px; border-top: 1px solid #ece6f8; background: #fbfaff; }
+    .mini { width: 52px; height: 52px; border-radius: 16px; background: linear-gradient(135deg, #5b2bb5, #7c4ddb); color: #fff;
+            display: grid; place-items: center; cursor: pointer; box-shadow: 0 8px 22px rgba(43,35,64,.3);
+            font: 700 14px ui-monospace, Consolas, monospace; position: relative; }
+    .badge { position: absolute; top: -5px; right: -5px; background: #ff6b8b; color: #fff; border-radius: 999px; font: 700 10.5px Arial; padding: 2px 6px; }
+  `;
+
   // The warehouse POC name(s) from warehouses.js, on one line.
   function warehousePoc(code) {
     const w = code && QQ_WAREHOUSES.byCode[code];
@@ -95,13 +117,39 @@ const QQRender = (() => {
         <div class="name">${esc(c.n)} <span class="pill ${c.s}">${c.s}</span>${c.b ? '<span class="pill blocked">Orders blocked</span>' : ""}</div>
         <div class="row"><span class="lbl">Warehouse</span><span class="val ${c.wc ? "" : "warn"}">${esc(c.w)}</span></div>
         ${warehousePoc(c.wc || inboundCode)}
-        <div class="row"><span class="lbl">Quiqdash login</span><span class="val">${c.m.length ? `${esc(c.m[0])} <span class="mini-copy" data-copy="${esc(c.m[0])}" title="Copy the email">Copy</span>` : '<span class="warn">Not recorded</span>'}</span></div>
-        ${c.m.length ? `<div class="row"><span class="lbl"></span><span class="val"><button class="act imp" data-imp="${esc(c.m[0])}" title="Log in as this client in a private window. Your own Quiqdash login stays as it is.">Open as client ↗</button> <span class="imp-msg muted-inline"></span></span></div>` : ""}
+        <div class="row"><span class="lbl">Quiqdash login</span><span class="val">${c.m.length ? copyable(c.m[0]) : '<span class="warn">Not recorded</span>'}</span></div>
+        ${c.m.length ? impButton(c.m[0]) : ""}
         ${amRow(c.id)}
         <div class="row"><span class="lbl">BDM</span><span class="val">${c.o === "Team" ? "None (self-signup)" : esc(c.o || "Not recorded")}</span></div>
         ${c.pl ? `<div class="row"><span class="lbl">Platform</span><span class="val">${esc(c.pl)}</span></div>` : ""}
         <div class="via">Matched on ${matchedLabel(hit)}<b>${esc(hit.matchedOn)}</b> · <a href="${QQ.salesforceUrl(c.id)}" target="_blank" rel="noopener">Open in Salesforce ↗</a></div>
       </div>`;
+  }
+
+  const impButton = (email) => `<div class="row"><span class="lbl"></span><span class="val"><button class="act imp" data-imp="${esc(email)}" title="Log in as this client in a private window. Your own Quiqdash login stays as it is.">Open as client ↗</button> <span class="imp-msg muted-inline"></span></span></div>`;
+  const copyable = (email) => `${esc(email)} <span class="mini-copy" data-copy="${esc(email)}" title="Copy the email">Copy</span>`;
+
+  // Quiqdash order page: o = {id, brandName, businessPartnerID, userEmail, userFullname}.
+  // The order's user is a real Quiqdash user of the client, so impersonation uses that email.
+  function orderHtml(o) {
+    const id15 = String(o.businessPartnerID || "").slice(0, 15);
+    const c = id15 ? QQ_DATA.clients.find((x) => x.id.slice(0, 15) === id15) : null;
+    const byStaff = /@quiqup\.com$/i.test(o.userEmail || "");
+    const login = o.userEmail && !byStaff ? o.userEmail : (c && c.m[0]) || "";
+    const card = `
+      <div class="card">
+        <div class="name">${esc(c ? c.n : o.brandName || "Unknown client")} ${c ? `<span class="pill ${c.s}">${c.s}</span>${c.b ? '<span class="pill blocked">Orders blocked</span>' : ""}` : '<span class="pill Churned">Not a fulfilment client</span>'}</div>
+        ${o.userEmail ? `<div class="row"><span class="lbl">Placed by</span><span class="val">${esc(o.userFullname || "")}${byStaff ? ' <span class="muted-inline">(Quiqup staff)</span>' : ""}</span></div>` : ""}
+        <div class="row"><span class="lbl">Quiqdash login</span><span class="val">${login ? copyable(login) : '<span class="warn">Not known</span>'}</span></div>
+        ${login ? impButton(login) : ""}
+        ${c && c.m[0] && c.m[0].toLowerCase() !== login.toLowerCase() ? `<div class="row"><span class="lbl">Account email</span><span class="val">${copyable(c.m[0])}</span></div>` : ""}
+        ${c ? `<div class="row"><span class="lbl">Warehouse</span><span class="val ${c.wc ? "" : "warn"}">${esc(c.w)}</span></div>
+        ${warehousePoc(c.wc)}
+        ${amRow(c.id)}
+        <div class="row"><span class="lbl">BDM</span><span class="val">${c.o === "Team" ? "None (self-signup)" : esc(c.o || "Not recorded")}</span></div>` : ""}
+        ${o.businessPartnerID ? `<div class="via">From Quiqdash order <b>${esc(o.id)}</b> · <a href="${QQ.salesforceUrl(o.businessPartnerID)}" target="_blank" rel="noopener">Open in Salesforce ↗</a></div>` : ""}
+      </div>`;
+    return { client: c, markup: `<div class="qq"><h3>Client of this order</h3>${card}</div>` };
   }
 
   // FF tracker columns A to J. G (Priority #) and I (Inbound Received Date) are left blank.
@@ -191,12 +239,13 @@ const QQRender = (() => {
           if (r && r.ok) say("Opened in a private window. Close it to log the client out.");
           else say((r && r.error) || "Couldn't open it.", true);
         } catch (err) {
-          say("Quiqi was updated. Reload this page and try again.", true);
+          const m = (err && err.message) || String(err);
+          say(/context invalidated/i.test(m) ? "Quiqi was updated. Reload this page and try again." : "Error: " + m, true);
         }
         el.disabled = false;
       });
     });
   }
 
-  return { STYLES, html, wireCopy, esc, TRACKER_COLUMNS };
+  return { STYLES, PANEL_STYLES, html, orderHtml, wireCopy, esc, TRACKER_COLUMNS };
 })();
