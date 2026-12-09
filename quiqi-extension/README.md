@@ -3,7 +3,7 @@
 A small Chrome extension for testing the idea in `fulfillment-support-extension-plan.md`.
 
 - **On a Freshdesk ticket page:** a purple panel appears in the bottom-right corner. It shows which fulfilment client sent the email (status, warehouse, warehouse POC, Quiqup owner, Salesforce link) and the order IDs it found. Click an order ID to open it in the OMS (`business-ae-beta.quiqup.com/order/<id>`). Click **Copy** to copy it.
-- **From the toolbar icon:** open a Freshdesk ticket (or any page with an email) and click the Quiqi icon. It reads the page straight away and shows the results. If you've selected text on the page, it reads only that. **â†» Re-scan** reads the page again, and **Check other text instead** lets you paste text by hand.
+- **From the toolbar icon:** open a Freshdesk ticket (or any page with an email) and click the Quiqi icon. It reads the page straight away and shows the results. If you've selected text on the page, it reads only that. **↻ Re-scan** reads the page again, and **Check other text instead** lets you paste text by hand.
 
 It needs no Freshdesk API key and sends nothing anywhere. It reads the text on the page and compares it with a client list saved inside the extension.
 

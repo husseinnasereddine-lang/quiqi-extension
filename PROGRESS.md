@@ -19,7 +19,7 @@ The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.5.0) wo
 | 7 Dec | Quiqi v0.2: reads the page automatically | Clicking the icon reads the open ticket, no pasting. If text is selected, it reads only the selection. |
 | 7 Dec | Quiqi v0.2.1: fix for "couldn't read" | Second way to read the page through the panel, support for `freshworks.com` addresses, and the error reason shown in the popup. Confirmed working by Hussein. |
 | 7 Dec | Quiqi v0.3: order IDs open in the OMS | Click an ID to open `https://business-ae-beta.quiqup.com/order/<id>`. Separate Copy button. |
-| 7 Dec | Quiqi v0.4: inbound detection | Recognises "Inbound Booked" emails, for example ticket 540724 (Healix LLC). Fills FF tracker columns Aâ€“F, H and J. Finds the client from the ASN, which starts with the Salesforce Account ID. **Copy row** pastes A to J with G and I left blank. |
+| 7 Dec | Quiqi v0.4: inbound detection | Recognises "Inbound Booked" emails, for example ticket 540724 (Healix LLC). Fills FF tracker columns A–F, H and J. Finds the client from the ASN, which starts with the Salesforce Account ID. **Copy row** pastes A to J with G and I left blank. |
 
 | 9 Dec | Quiqi v0.5: warehouse POC | One **WH POC** line on the client card: the POC name for the client's warehouse (name only, as Hussein asked). ES1 Ramesh, DIP1 Sukesh and Alvin, FSL1 Ramesh, EL_DXB Tasleem, QZ1 Waseem. From the "Partner Facility POCs" sheet. Hussein asked for the POC only, not the full contact card. |
 
