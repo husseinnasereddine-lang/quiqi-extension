@@ -50,60 +50,31 @@ const QQRender = (() => {
     .qq .act.primary { background: #5b2bb5; color: #fff; flex: 1; }
     .qq .act.primary[disabled] { background: #cfc4e6; cursor: not-allowed; }
     .qq .act.ghost { background: #ece6f8; color: #5b2bb5; }
-    .qq .wh { border-color: #d9c9f7; }
-    .qq .wh .name { font-size: 13.5px; }
-    .qq .wh a[href^="tel:"] { white-space: nowrap; }
-    .qq .note { background: #fff4e5; color: #8a4b00; border-radius: 8px; padding: 4px 8px; margin-top: 6px; font-size: 12px; font-weight: 600; }
+    .qq a[href^="tel:"] { white-space: nowrap; }
   `;
 
-  function clientCard(hit) {
+  // The warehouse POC (name and number) from warehouses.js, on one line.
+  function warehousePoc(code) {
+    const w = code && QQ_WAREHOUSES.byCode[code];
+    if (!w || !w.calls.length) return "";
+    const people = w.calls.map((p) => `${esc(p.n)} · <a href="tel:${esc(p.t.replace(/\s/g, ""))}">${esc(p.t)}</a>`).join("<br>");
+    return `<div class="row"><span class="lbl">WH POC</span><span class="val">${people}</span></div>`;
+  }
+
+  // inboundCode: the warehouse from an inbound email, used when Salesforce has none.
+  function clientCard(hit, inboundCode) {
     const c = hit.client;
     const poc = c.p.length ? c.p : c.m;
     return `
       <div class="card">
         <div class="name">${esc(c.n)} <span class="pill ${c.s}">${c.s}</span>${c.b ? '<span class="pill blocked">Orders blocked</span>' : ""}</div>
         <div class="row"><span class="lbl">Warehouse</span><span class="val ${c.wc ? "" : "warn"}">${esc(c.w)}</span></div>
+        ${warehousePoc(c.wc || inboundCode)}
         <div class="row"><span class="lbl">POC email</span><span class="val">${poc.map(esc).join("<br>") || "Not recorded"}</span></div>
         <div class="row"><span class="lbl">Owner</span><span class="val">${esc(c.o || "Not recorded")}</span></div>
         ${c.pl ? `<div class="row"><span class="lbl">Platform</span><span class="val">${esc(c.pl)}</span></div>` : ""}
         <div class="via">Matched on ${hit.via === "asn" ? "" : hit.via === "email" ? "email " : "domain "}<b>${esc(hit.matchedOn)}</b> · <a href="${QQ.salesforceUrl(c.id)}" target="_blank" rel="noopener">Open in Salesforce ↗</a></div>
       </div>`;
-  }
-
-  // Warehouse contacts (warehouses.js). "why" says where the warehouse came from.
-  function warehouseCard(code, why) {
-    const w = QQ_WAREHOUSES.byCode[code];
-    if (!w) return "";
-    const emails = w.emails.map(
-      (x) => `<span class="${x.flag ? "warn" : ""}" ${x.flag ? 'title="Highlighted in red in the POC sheet"' : ""}>${esc(x.e)}</span>`
-    ).join("<br>");
-    const calls = w.calls.map(
-      (c) => `${esc(c.n)} · <a href="tel:${esc(c.t.replace(/\s/g, ""))}">${esc(c.t)}</a>`
-    ).join("<br>");
-    const notes = w.notes.map((n) => `<div class="note">${esc(n)}</div>`).join("");
-    return `
-      <div class="card wh">
-        <div class="name">🏭 ${esc(w.partner)} <span class="pill tag">${esc(code)}</span></div>
-        <div class="via" style="margin-top:2px">${esc(why)}</div>
-        ${notes}
-        <div class="row"><span class="lbl">Address</span><span class="val">${esc(w.address)}</span></div>
-        <div class="row"><span class="lbl">Call</span><span class="val">${calls || "Not recorded"}</span></div>
-        <div class="row"><span class="lbl">Emails</span><span class="val">${emails || "Not recorded"}</span></div>
-        ${w.emails.length ? `<div class="acts"><button class="act ghost" data-copyrow="${esc(w.emails.map((x) => x.e).join(", "))}" title="Copy every email, ready to paste into To or CC">Copy all emails</button></div>` : ""}
-      </div>`;
-  }
-
-  // One card per warehouse involved: the inbound email's warehouse first, then each shown client's.
-  function warehouseSection(inbound, clients) {
-    const seen = new Map();
-    if (inbound && inbound.warehouseCode) seen.set(inbound.warehouseCode, "From the inbound email");
-    for (const h of clients.slice(0, 4)) {
-      const code = h.client.wc;
-      if (code && !seen.has(code)) seen.set(code, `${h.client.n}'s warehouse in Salesforce`);
-      else if (code && seen.get(code) === "From the inbound email") seen.set(code, `From the inbound email · matches ${h.client.n} in Salesforce`);
-    }
-    const cards = [...seen].map(([code, why]) => warehouseCard(code, why)).filter(Boolean).join("");
-    return cards ? `<h3>Warehouse contacts</h3>${cards}` : "";
   }
 
   const OMS_URL = "https://business-ae-beta.quiqup.com/order/";
@@ -163,7 +134,7 @@ const QQRender = (() => {
     const clients = exact.length ? exact : all;
     const others = exact.length ? all.filter((h) => h.via === "domain") : [];
     let clientHtml = clients.length
-      ? clients.slice(0, 4).map(clientCard).join("") + (clients.length > 4 ? `<div class="empty">+${clients.length - 4} more matches</div>` : "")
+      ? clients.slice(0, 4).map((h) => clientCard(h, inbound && inbound.warehouseCode)).join("") + (clients.length > 4 ? `<div class="empty">+${clients.length - 4} more matches</div>` : "")
       : '<div class="empty">Unknown sender: no fulfilment client matches the emails here.</div>';
     if (others.length) {
       clientHtml += `<div class="via">Same email domain also used by: ${others.map((h) => esc(h.client.n)).join(", ")}</div>`;
@@ -172,8 +143,7 @@ const QQRender = (() => {
       ? `<div class="chips">${orders.map(orderChip).join("")}</div>`
       : '<div class="empty">No order IDs spotted.</div>';
     const inboundHtml = inbound ? `<h3>Inbound</h3>${inboundCard(inbound)}` : "";
-    const whHtml = warehouseSection(inbound, clients);
-    return { clients, orders, inbound, markup: `<div class="qq">${inboundHtml}<h3>Client</h3>${clientHtml}${whHtml}<h3>Order IDs</h3>${orderHtml}</div>` };
+    return { clients, orders, inbound, markup: `<div class="qq">${inboundHtml}<h3>Client</h3>${clientHtml}<h3>Order IDs</h3>${orderHtml}</div>` };
   }
 
   function wireCopy(root) {

@@ -33,11 +33,10 @@ To update after a change: go to `chrome://extensions` and click the reload icon 
 - Words just before a number decide the label: "order" or "tracking" mean Quiqup. "Partner", "ref", "Shopify", "#" or "store" mean partner. Without such words, the label is based on length and marked "(likely)".
 - Phone numbers, amounts (AED), invoice, VAT and account numbers, dates and decimals are ignored.
 
-**Warehouse contacts**
-- Whenever Quiqi knows the warehouse, it shows a "Warehouse contacts" card with the partner name, address, gate pass notes, people to call and every POC email, plus a **Copy all emails** button.
-- The warehouse comes from the inbound email first, then from each matched client's warehouse in Salesforce. If they differ, both cards show.
-- Emails marked red in the source sheet are shown in red.
-- Source: the "Partner Facility POCs" sheet, saved in `warehouses.js`. Edit that file when a contact changes.
+**Warehouse POC**
+- The client card shows a **WH POC** line under Warehouse: the POC name and number for that client's warehouse.
+- It uses the client's warehouse in Salesforce. If Salesforce has none, it uses the warehouse from an inbound email.
+- Source: the "Partner Facility POCs" sheet, saved in `warehouses.js`. Edit that file when a POC changes.
 
 ## Limits of this demo
 

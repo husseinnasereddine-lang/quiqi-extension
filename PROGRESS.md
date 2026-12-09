@@ -21,7 +21,7 @@ The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.5.0) wo
 | 7 Dec | Quiqi v0.3: order IDs open in the OMS | Click an ID to open `https://business-ae-beta.quiqup.com/order/<id>`. Separate Copy button. |
 | 7 Dec | Quiqi v0.4: inbound detection | Recognises "Inbound Booked" emails, for example ticket 540724 (Healix LLC). Fills FF tracker columns Aâ€“F, H and J. Finds the client from the ASN, which starts with the Salesforce Account ID. **Copy row** pastes A to J with G and I left blank. |
 
-| 9 Dec | Quiqi v0.5: warehouse contacts | Card with partner, address, gate pass notes, call contacts and POC emails (with **Copy all emails**) for ES1 (Eshopify), DIP1 (Trilogi), FSL1 (FSL DWC), EL_DXB (Emirates Logistics) and QZ1 (Al Quoz). From the "Partner Facility POCs" sheet. Map links left out on purpose. |
+| 9 Dec | Quiqi v0.5: warehouse POC | One **WH POC** line on the client card: the POC name and number for the client's warehouse. ES1 Ramesh, DIP1 Sukesh and Alvin, FSL1 Ramesh, EL_DXB Tasleem, QZ1 Waseem. From the "Partner Facility POCs" sheet. Hussein asked for the POC only, not the full contact card. |
 
 ## FF tracker mapping (as built)
 

@@ -1,5 +1,7 @@
 // Warehouse contacts. Source: "Partner Facility POCs" sheet (PDF export, 9 Dec 2026).
 // Keyed by the Salesforce warehouse code (Anchanto_Warehouse_Code__c).
+// "calls" is the POC row of the sheet; Quiqi shows only that on the client card.
+// The rest (address, emails, notes) is kept here for later use.
 // "flag: true" marks emails highlighted in red in the source sheet.
 const QQ_WAREHOUSES = {
   source: "Partner Facility POCs, 9 Dec 2026",
@@ -8,10 +10,8 @@ const QQ_WAREHOUSES = {
       partner: "Eshopify",
       address: "Rex Warehouse 10B, 24 Street, Al Quoz Ind. 4th, Al Quoz, Dubai",
       emails: [{ e: "afeez@eshopifyfulfillment.com" }],
-      calls: [
-        { n: "Ramesh", t: "+971 50 177 0675" },
-        { n: "Oliver (for 4 HRS)", t: "+971 56 219 9520" },
-      ],
+      calls: [{ n: "Ramesh", t: "+971 50 177 0675" }],
+      fourHour: { n: "Oliver", t: "+971 56 219 9520" }, // listed under "For 4 HRS" in the sheet, not as POC
       notes: [],
     },
     DIP1: {
