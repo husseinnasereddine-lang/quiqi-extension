@@ -1,0 +1,13 @@
+# Office lock/temp files
+~$*
+*.tmp
+
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Packaged builds of the extension
+*.zip
+*.crx
+*.pem

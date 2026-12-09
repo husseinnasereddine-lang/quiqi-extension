@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "Quiqi - Fulfilment Support Helper (demo)",
+  "version": "0.4.0",
+  "description": "Demo: click the icon on a Freshdesk ticket to see the fulfilment client, warehouse, POC and any order IDs in the email.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Quiqi"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.freshdesk.com/*",
+        "https://*.freshworks.com/*",
+        "https://*.myfreshworks.com/*"
+      ],
+      "js": [
+        "data.js",
+        "core.js",
+        "render.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://*.freshdesk.com/*",
+    "https://*.freshworks.com/*",
+    "https://*.myfreshworks.com/*"
+  ]
+}
