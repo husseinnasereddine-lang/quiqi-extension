@@ -5,10 +5,11 @@ Owner: Hussein Nasereddine
 
 ## Where things stand
 
-The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.6.0) works for personal testing on Freshdesk. Hussein confirmed it works on 9 Dec. It reads the open ticket and shows:
-- the client, with status, warehouse, warehouse POC name, account manager (AM), BDM and platform
-- the order IDs in the email
+The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.7.0) works for personal testing on Freshdesk. Hussein confirmed v0.6 works on 9 Dec. It reads the open ticket and shows:
+- the client, with status, warehouse, warehouse POC name, client email, account manager (AM), BDM and platform
 - the inbound details from "Inbound Booked" emails
+
+Order ID extraction was removed in v0.7.
 
 Pushing to the FF tracker sheet is not connected yet. The folder is now tracked with Git, on this computer only.
 
@@ -30,7 +31,8 @@ Pushing to the FF tracker sheet is not connected yet. The folder is now tracked 
 | 9 Dec | Client card cleanup | Removed the "POC email" row. Those were the client's own contact emails from Salesforce, not warehouse POCs. Quiqi still uses them in the background to recognise the sender. |
 | 9 Dec | Quiqdash login email research | The Salesforce account "Email" field (`email_c`) is the Quiqdash login email for nearly every fulfilment client. Checked against the Quiqdash user table `l1_core.core_users`: same email for all but about 13 clients. That table stopped updating on 1 Oct 2026. Not added to Quiqi yet. |
 | 9 Dec | Quiqi v0.6: account manager | New `quiqi-extension/am-list.js`: the AM (Salesforce account owner, full name) for all 511 fulfilment accounts, from Metabase (`l1_crm.sf_accounts` + `l1_crm.sf_users`, same as question 460 "CS - Client Salesforce Details"). Slack (#fulfillment-cs-am) confirms the account owner is the AM. The client card shows **AM**. The old "Owner" line was really the BDM (from question 461) and is now labelled **BDM**. Confirmed working by Hussein. |
-| 9 Dec | Healix warehouse set to EL | Hussein confirmed Healix LLC is at Emirates Logistics (EL_DXB). Salesforce has no warehouse for it, so it was set by hand in `quiqi-extension/data.js` (noted at the top of the file). Quiqi now shows Warehouse: Emirates Logistics (3PL) and WH POC: Tasleem. **Salesforce itself still needs updating.** |
+| 9 Dec | Healix warehouse set to EL | Hussein confirmed Healix LLC is at Emirates Logistics (EL_DXB). Salesforce has no warehouse for it, so it was set by hand in `quiqi-extension/data.js` (noted at the top of the file). Quiqi now shows Warehouse: Emirates Logistics (3PL) and WH POC: Tasleem. **Salesforce itself still needs updating.** Confirmed working by Hussein. |
+| 9 Dec | Quiqi v0.7: client email, no order IDs | The client card shows **Client email**: the client's main email from Salesforce (the Email field), with a Copy button. Hussein found these emails accurate. It's the Quiqdash login email for nearly every client. **Order ID extraction removed**: Hussein judged it not useful enough. The Order IDs section, its links to the order system and the order rules in `core.js` are gone. Tested on sample text: Healix, Fred Perry and Longchamp show their emails, and an email mentioning an order number shows no order IDs. |
 
 ### Account managers of live fulfilment clients (9 Dec 2026)
 
@@ -78,10 +80,8 @@ Pushing to the FF tracker sheet is not connected yet. The folder is now tracked 
    - Get the tab name for each warehouse (DIP, DWC, ES, Al Quoz, EL).
    - Claude writes an Apps Script. Hussein adds it to the sheet (Extensions, then Apps Script) and deploys it as a web app (Execute as: Me; Access: Anyone, protected by a secret key). Hussein shares the web app link and Claude wires it into Quiqi.
 2. Confirm the two assumptions above (New Client rule, Booked date = scheduled date).
-3. Check whether partner order IDs open in the OMS, or only Quiqup order IDs.
-4. Test Quiqi on more real tickets, and adjust the order ID rules for any misses.
-5. Fix the small issues found in the 9 Dec code review:
-   - "Order #27919848" is labelled a partner order because of the `#`. It should be a Quiqup order.
+3. Test Quiqi on more real tickets.
+4. Fix the small issues found in the 9 Dec code review:
    - When the ASN client isn't recognised, column A of the copied row says "No" instead of being left blank.
    - The popup reads every frame on the page, so text from other tickets on screen can get mixed in.
    - The plan file still says "nothing built yet".
@@ -90,10 +90,9 @@ Pushing to the FF tracker sheet is not connected yet. The folder is now tracked 
 
 - Confirm the warehouse mapping: Quiqup ES (ES1) = Eshopify and Quiqup DIP (DIP1) = Trilogi (GMG, DIP 2). The WH POC names rely on this.
 - Who updates Healix's warehouse (EL_DXB) in Salesforce? If the client list is refreshed from Salesforce before that, the hand fix in `data.js` will be lost.
-- Should Quiqi show the Quiqdash login email? Salesforce's Email field covers almost everyone. For the ~13 that differ, the Quiqdash email is likely right.
+- Client email: about 13 clients log in to Quiqdash with a different email from the one Salesforce has. Quiqi shows the Salesforce one. Should those 13 be corrected in Salesforce?
 - Is Tatiana the real AM for her 93 live clients, or the default owner for accounts handled by Customer Support? Worth asking her.
 - How often should `am-list.js` be refreshed? AMs change in Salesforce, and Quiqi only knows the 9 Dec list.
-- Which other partner order ID formats do clients use, besides 7 digits?
 - Should the warehouse come from the email or from Salesforce when they disagree? Today the inbound card uses the email, and the WH POC uses Salesforce first.
 - How often should the client list be refreshed? It's currently a snapshot from 7 Dec 2026, so clients added later won't be recognised. The warehouse POC list is from 9 Dec 2026.
 - Longer term: get a Freshdesk admin to allow a proper Freshdesk app for the whole team.

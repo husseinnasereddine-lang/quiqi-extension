@@ -1,4 +1,4 @@
-// Quiqi popup: as soon as it opens, it reads the email on the current tab and shows the client and order IDs.
+// Quiqi popup: as soon as it opens, it reads the email on the current tab and shows the client.
 // If text is selected on the page, it reads only the selection.
 
 const style = document.createElement("style");
@@ -15,8 +15,8 @@ function show(text, sourceLabel) {
   $("src").textContent = sourceLabel || "";
   $("face").textContent = res.clients.length ? "^ᴗ^" : "•_•";
   $("sub").textContent = res.clients.length
-    ? `Found ${res.clients.length === 1 ? "the client" : res.clients.length + " possible clients"}${res.orders.length ? ` · ${res.orders.length} order ID${res.orders.length > 1 ? "s" : ""}` : ""}`
-    : res.orders.length ? `Unknown sender · ${res.orders.length} order ID${res.orders.length > 1 ? "s" : ""}` : "Nothing found on this page";
+    ? `Found ${res.clients.length === 1 ? "the client" : res.clients.length + " possible clients"}`
+    : "No known client on this page";
 }
 
 function showMessage(msg) {
@@ -34,7 +34,7 @@ function grabPageText() {
 }
 
 async function readCurrentTab() {
-  $("out").innerHTML = '<div class="loading">Looking for the client and order IDs…</div>';
+  $("out").innerHTML = '<div class="loading">Looking for the client…</div>';
   $("sub").textContent = "Reading this page…";
   let tab, host = "";
   try {
@@ -96,10 +96,9 @@ $("go").onclick = () => { const t = $("txt").value.trim(); if (t) show(t, "Check
 $("demo").onclick = () => {
   $("txt").value = `From: Ops Team <ops@5ivepillars.com>
 To: ffsupport@quiqup.com
-Subject: Order 27919848 not delivered yet
+Subject: Question about our stock
 
-Our customer is asking about Quiqup order 27919848. On our side it's Shopify order #9717253.
-Also please check partner order 9717301. You can reach me on +971 50 123 4567.`;
+Hi team, can you please check our latest inbound? Thanks.`;
   $("go").click();
 };
 

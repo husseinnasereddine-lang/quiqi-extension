@@ -1,5 +1,5 @@
 // Quiqi panel on Freshdesk ticket pages.
-// Reads the text of the open ticket from the page (no API key needed), then shows the client and order IDs.
+// Reads the text of the open ticket from the page (no API key needed), then shows the client.
 
 (() => {
   const TICKET_URL = /\/(a\/)?tickets\/\d+/;
@@ -47,7 +47,7 @@
     const wrap = shadow.getElementById("wrap");
     const res = result || QQRender.html(lastText);
     if (collapsed) {
-      const n = res.clients.length + res.orders.length;
+      const n = res.clients.length;
       wrap.innerHTML = `<div class="mini" title="Quiqi: click to open">•ᴗ•${n ? `<span class="badge">${n}</span>` : ""}</div>`;
       wrap.firstElementChild.onclick = () => { collapsed = false; render(); };
       return;

@@ -52,6 +52,8 @@ const QQRender = (() => {
     .qq .act.ghost { background: #ece6f8; color: #5b2bb5; }
     .qq a[href^="tel:"] { white-space: nowrap; }
     .qq .muted-inline { color: #8a7fa8; font-size: 11px; }
+    .qq .mini-copy { font-size: 10.5px; font-weight: 600; color: #5b2bb5; background: #ece6f8; border-radius: 6px; padding: 1px 7px; cursor: pointer; white-space: nowrap; }
+    .qq .mini-copy:hover { background: #ddd0f7; }
   `;
 
   // The warehouse POC name(s) from warehouses.js, on one line.
@@ -80,22 +82,12 @@ const QQRender = (() => {
         <div class="name">${esc(c.n)} <span class="pill ${c.s}">${c.s}</span>${c.b ? '<span class="pill blocked">Orders blocked</span>' : ""}</div>
         <div class="row"><span class="lbl">Warehouse</span><span class="val ${c.wc ? "" : "warn"}">${esc(c.w)}</span></div>
         ${warehousePoc(c.wc || inboundCode)}
+        <div class="row"><span class="lbl">Client email</span><span class="val">${c.m.length ? `${esc(c.m[0])} <span class="mini-copy" data-copy="${esc(c.m[0])}" title="Copy the email">Copy</span>` : '<span class="warn">Not recorded</span>'}</span></div>
         ${amRow(c.id)}
         <div class="row"><span class="lbl">BDM</span><span class="val">${c.o === "Team" ? "None (self-signup)" : esc(c.o || "Not recorded")}</span></div>
         ${c.pl ? `<div class="row"><span class="lbl">Platform</span><span class="val">${esc(c.pl)}</span></div>` : ""}
         <div class="via">Matched on ${hit.via === "asn" ? "" : hit.via === "email" ? "email " : "domain "}<b>${esc(hit.matchedOn)}</b> · <a href="${QQ.salesforceUrl(c.id)}" target="_blank" rel="noopener">Open in Salesforce ↗</a></div>
       </div>`;
-  }
-
-  const OMS_URL = "https://business-ae-beta.quiqup.com/order/";
-
-  function orderChip(o) {
-    const label = o.type === "quiqup" ? "Quiqup order" : "Partner order";
-    return `<a class="chip ${o.type}" href="${OMS_URL}${encodeURIComponent(o.id)}" target="_blank" rel="noopener" title="Open in the OMS">
-      <span class="top"><span class="num">${esc(o.id)}</span><span class="open">↗</span></span>
-      <span class="typ ${o.sure ? "" : "unsure"}">${label}${o.sure ? "" : " (likely)"}</span>
-      <span class="copy" data-copy="${esc(o.id)}" title="Copy the ID">Copy</span>
-    </a>`;
   }
 
   // FF tracker columns A to J. G (Priority #) and I (Inbound Received Date) are left blank.
@@ -138,7 +130,6 @@ const QQRender = (() => {
     if (inbound && inbound.client && !all.some((h) => h.client.id === inbound.client.id)) {
       all = [{ client: inbound.client, via: "asn", matchedOn: "the ASN ID" }, ...all];
     }
-    const orders = QQ.findOrderIds(text);
     // If an exact email matched, show those clients; list domain-only matches as a one-line hint.
     const exact = all.filter((h) => h.via === "email" || h.via === "asn");
     const clients = exact.length ? exact : all;
@@ -149,11 +140,8 @@ const QQRender = (() => {
     if (others.length) {
       clientHtml += `<div class="via">Same email domain also used by: ${others.map((h) => esc(h.client.n)).join(", ")}</div>`;
     }
-    const orderHtml = orders.length
-      ? `<div class="chips">${orders.map(orderChip).join("")}</div>`
-      : '<div class="empty">No order IDs spotted.</div>';
     const inboundHtml = inbound ? `<h3>Inbound</h3>${inboundCard(inbound)}` : "";
-    return { clients, orders, inbound, markup: `<div class="qq">${inboundHtml}<h3>Client</h3>${clientHtml}<h3>Order IDs</h3>${orderHtml}</div>` };
+    return { clients, inbound, markup: `<div class="qq">${inboundHtml}<h3>Client</h3>${clientHtml}</div>` };
   }
 
   function wireCopy(root) {

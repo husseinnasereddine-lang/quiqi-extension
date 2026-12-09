@@ -1,4 +1,4 @@
-// Quiqi core: finds the client and the order IDs in a piece of text.
+// Quiqi core: finds the client and any inbound booking in a piece of text.
 // Used by both the Freshdesk panel (content.js) and the popup (popup.js).
 
 const QQ = (() => {
@@ -37,37 +37,6 @@ const QQ = (() => {
         (a.via === "email" ? 0 : 1) - (b.via === "email" ? 0 : 1) ||
         STATUS_RANK[a.client.s] - STATUS_RANK[b.client.s]
     );
-  }
-
-  // Order IDs: Quiqup order = 8 digits (27919848), partner order = usually 7 digits (9717253).
-  const QUIQUP_WORDS = /(quiqup|qq|tracking|order\s*(id|no\.?|number|#)?)\s*[:#.-]?\s*$/i;
-  const PARTNER_WORDS = /(partner|reference|ref|shopify|store|client|customer|merchant)\s*(order)?\s*(id|no\.?|number|#)?\s*[:#.-]?\s*$/i;
-  const SKIP_WORDS = /(aed|dhs|usd|sar|invoice|inv|tel|phone|mobile|mob|whatsapp|call|contact|trn|vat|iban|account|acc|po box|p\.o\.|plate|truck)\s*(no|number|#)?\s*[:.#-]?\s*$/i;
-
-  function findOrderIds(text) {
-    // Blank out phone numbers so their digits are not read as orders.
-    const clean = text
-      .replace(/\*/g, " ")
-      .replace(/\+?\s?971[\s-]?\(?0?\)?\d[\d\s-]{6,12}/g, (m) => " ".repeat(m.length))
-      .replace(/\b0?5\d[\s-]?\d{3}[\s-]?\d{4}\b/g, (m) => " ".repeat(m.length));
-
-    const results = new Map();
-    const re = /(?<![A-Za-z0-9]|\d[.,]|[\/:_-])#?(\d{7,8})(?![A-Za-z0-9]|[.,]\d|[\/:%_-])/g;
-    let m;
-    while ((m = re.exec(clean))) {
-      const id = m[1];
-      const before = clean.slice(Math.max(0, m.index - 40), m.index);
-      if (SKIP_WORDS.test(before)) continue;
-
-      let type = id.length === 8 ? "quiqup" : "partner";
-      let sure = false;
-      if (m[0].startsWith("#") || PARTNER_WORDS.test(before)) { type = "partner"; sure = true; }
-      else if (QUIQUP_WORDS.test(before)) { sure = true; }
-
-      const prev = results.get(id);
-      if (!prev || (!prev.sure && sure)) results.set(id, { id, type, sure });
-    }
-    return [...results.values()].sort((a, b) => (a.type === b.type ? 0 : a.type === "quiqup" ? -1 : 1));
   }
 
   // ---------- Inbound booking emails ----------
@@ -165,5 +134,5 @@ const QQ = (() => {
     return "https://quiqup.lightning.force.com/lightning/r/Account/" + id + "/view";
   }
 
-  return { findEmails, matchClients, findOrderIds, parseInbound, salesforceUrl };
+  return { findEmails, matchClients, parseInbound, salesforceUrl };
 })();
