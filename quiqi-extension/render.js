@@ -54,6 +54,9 @@ const QQRender = (() => {
     .qq .muted-inline { color: #8a7fa8; font-size: 11px; }
     .qq .mini-copy { font-size: 10.5px; font-weight: 600; color: #5b2bb5; background: #ece6f8; border-radius: 6px; padding: 1px 7px; cursor: pointer; white-space: nowrap; }
     .qq .mini-copy:hover { background: #ddd0f7; }
+    .qq .act.imp { padding: 4px 10px; font-size: 11.5px; background: #5b2bb5; color: #fff; }
+    .qq .act.imp[disabled] { background: #cfc4e6; cursor: wait; }
+    .qq .imp-msg { display: block; margin-top: 3px; }
   `;
 
   // The warehouse POC name(s) from warehouses.js, on one line.
@@ -93,6 +96,7 @@ const QQRender = (() => {
         <div class="row"><span class="lbl">Warehouse</span><span class="val ${c.wc ? "" : "warn"}">${esc(c.w)}</span></div>
         ${warehousePoc(c.wc || inboundCode)}
         <div class="row"><span class="lbl">Quiqdash login</span><span class="val">${c.m.length ? `${esc(c.m[0])} <span class="mini-copy" data-copy="${esc(c.m[0])}" title="Copy the email">Copy</span>` : '<span class="warn">Not recorded</span>'}</span></div>
+        ${c.m.length ? `<div class="row"><span class="lbl"></span><span class="val"><button class="act imp" data-imp="${esc(c.m[0])}" title="Log in as this client in a private window. Your own Quiqdash login stays as it is.">Open as client ↗</button> <span class="imp-msg muted-inline"></span></span></div>` : ""}
         ${amRow(c.id)}
         <div class="row"><span class="lbl">BDM</span><span class="val">${c.o === "Team" ? "None (self-signup)" : esc(c.o || "Not recorded")}</span></div>
         ${c.pl ? `<div class="row"><span class="lbl">Platform</span><span class="val">${esc(c.pl)}</span></div>` : ""}
@@ -172,6 +176,24 @@ const QQRender = (() => {
         const old = el.textContent;
         el.textContent = "Copied ✓";
         setTimeout(() => { chip.classList.remove("copied"); el.textContent = old; }, 1200);
+      });
+    });
+    // "Open as client": the background worker gets the link and opens a private window.
+    root.querySelectorAll("[data-imp]").forEach((el) => {
+      el.addEventListener("click", async (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const msg = el.parentElement.querySelector(".imp-msg");
+        const say = (t, bad) => { msg.textContent = t; msg.classList.toggle("warn", !!bad); };
+        if (typeof chrome === "undefined" || !chrome.runtime || !chrome.runtime.sendMessage) { say("Only works inside the extension.", true); return; }
+        el.disabled = true; say("Opening a private window…");
+        try {
+          const r = await chrome.runtime.sendMessage({ type: "qq-impersonate", email: el.dataset.imp });
+          if (r && r.ok) say("Opened in a private window. Close it to log the client out.");
+          else say((r && r.error) || "Couldn't open it.", true);
+        } catch (err) {
+          say("Quiqi was updated. Reload this page and try again.", true);
+        }
+        el.disabled = false;
       });
     });
   }

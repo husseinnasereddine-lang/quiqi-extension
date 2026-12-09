@@ -5,7 +5,7 @@ Owner: Hussein Nasereddine
 
 ## Where things stand
 
-The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.7.1) works for personal testing on Freshdesk. Hussein confirmed v0.7.1 works on 9 Dec. It reads the open ticket and shows:
+The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.8.0) works for personal testing on Freshdesk. Hussein confirmed v0.7.1 works on 9 Dec; v0.8 (Open as client) is not tested in Chrome yet. It reads the open ticket and shows:
 - the client, with status, warehouse, warehouse POC name, Quiqdash login email, account manager (AM), BDM and platform, plus which kind of email in the ticket matched (login, ops contact or domain)
 - the inbound details from "Inbound Booked" emails
 
@@ -34,6 +34,7 @@ Pushing to the FF tracker sheet is not connected yet. The folder is now tracked 
 | 9 Dec | Healix warehouse set to EL | Hussein confirmed Healix LLC is at Emirates Logistics (EL_DXB). Salesforce has no warehouse for it, so it was set by hand in `quiqi-extension/data.js` (noted at the top of the file). Quiqi now shows Warehouse: Emirates Logistics (3PL) and WH POC: Tasleem. **Salesforce itself still needs updating.** Confirmed working by Hussein. |
 | 9 Dec | Quiqi v0.7: client email, no order IDs | The client card shows **Client email**: the client's main email from Salesforce (the Email field), with a Copy button. Hussein found these emails accurate. It's the Quiqdash login email for nearly every client. **Order ID extraction removed**: Hussein judged it not useful enough. The Order IDs section, its links to the order system and the order rules in `core.js` are gone. Tested on sample text: Healix, Fred Perry and Longchamp show their emails, and an email mentioning an order number shows no order IDs. Confirmed working by Hussein. |
 | 9 Dec | Quiqi v0.7.1: which email is the Quiqdash login | The "Client email" line is now **Quiqdash login**. The "Matched on" line says what kind of email in the ticket was recognised: the Quiqdash login, an ops contact, another client contact, or just the email domain. Prompted by Mohamed Hilal Group: the ticket came from ops contact procopio.bigtas@hilal.cc, while the login is ahmedromel@gmail.com. Confirmed working by Hussein. |
+| 9 Dec | Quiqi v0.8: Open as client | **Pain point:** to impersonate a client, support had to log out, log in as the client, then log out and back in as themselves. **Finding:** Quiqdash's Impersonate page (`/impersonate`) asks `/api/generate-actor-token` for a one-time Clerk login link for the client, then signs the agent out on purpose before opening it. The sign-out is what causes the repeated logins. **Built:** an **Open as client** button under the Quiqdash login on the client card. It makes the same request with the agent's own Quiqdash login, does not sign them out, and opens the link in a small private (incognito) window. Closing that window logs the client out. One client at a time. New file `quiqi-extension/background.js`; Quiqi now also asks for access to business-ae-beta.quiqup.com. **Not yet tested in Chrome.** Only the button and its message were tested on a sample page. |
 
 ### Account managers of live fulfilment clients (9 Dec 2026)
 
@@ -80,9 +81,10 @@ Pushing to the FF tracker sheet is not connected yet. The folder is now tracked 
    - Confirm Hussein has edit access.
    - Get the tab name for each warehouse (DIP, DWC, ES, Al Quoz, EL).
    - Claude writes an Apps Script. Hussein adds it to the sheet (Extensions, then Apps Script) and deploys it as a web app (Execute as: Me; Access: Anyone, protected by a secret key). Hussein shares the web app link and Claude wires it into Quiqi.
-2. Confirm the two assumptions above (New Client rule, Booked date = scheduled date).
-3. Test Quiqi on more real tickets.
-4. Fix the small issues found in the 9 Dec code review:
+2. Test **Open as client** in Chrome, then tell the Quiqdash engineers that Quiqi relies on `/api/generate-actor-token`, so they don't change it without warning.
+3. Confirm the two assumptions above (New Client rule, Booked date = scheduled date).
+4. Test Quiqi on more real tickets.
+5. Fix the small issues found in the 9 Dec code review:
    - When the ASN client isn't recognised, column A of the copied row says "No" instead of being left blank.
    - The popup reads every frame on the page, so text from other tickets on screen can get mixed in.
    - The plan file still says "nothing built yet".

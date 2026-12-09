@@ -15,7 +15,7 @@ It needs no Freshdesk API key and sends nothing anywhere. It reads the text on t
 4. Pin **Quiqi** from the puzzle-piece icon in the toolbar.
 5. Open any ticket in Freshdesk. The panel appears after a second, or click the Quiqi icon.
 
-Chrome will say Quiqi can read and change data on freshdesk.com sites. That's how it reads the ticket text. It only reads, and only when you open a ticket or click the icon.
+Chrome will say Quiqi can read and change data on freshdesk.com sites and on business-ae-beta.quiqup.com. Freshdesk is how it reads the ticket text: it only reads, and only when you open a ticket or click the icon. Quiqdash is only used when you click **Open as client**.
 
 If Developer mode or Load unpacked is greyed out, company Chrome settings block unpacked extensions, and IT would need to allow it.
 
@@ -35,6 +35,15 @@ To update after a change: go to `chrome://extensions` and click the reload icon 
   - **ops contact**: one of the ops contact emails listed on the account (Ops POC Email in Salesforce).
   - **client contact**: another contact email on the account.
   - **email domain**: no exact email matched, only the domain (like @hilal.cc).
+
+**Open as client (v0.8)**
+- The button under the Quiqdash login logs you in as that client in a small **private (incognito) window**. Your own Quiqdash login in normal Chrome stays as it is.
+- Close the private window to log the client out.
+- How it works: it makes the same request as Quiqdash's Impersonate page (`/api/generate-actor-token`), using your own Quiqdash login. The Impersonate page then signs you out; Quiqi doesn't, and opens the client link in the private window instead.
+- You need to be logged in to Quiqdash (`business-ae-beta.quiqup.com`) as yourself. If no Quiqdash tab is open, Quiqi opens one in the background.
+- One client at a time: opening another client closes the previous private window.
+- If Chrome blocks the private window, go to `chrome://extensions`, open Quiqi's **Details** and turn on **Allow in Incognito**.
+- If the Quiqdash team changes that request, the button will stop working until Quiqi is updated.
 
 Order ID extraction was removed in v0.7: it wasn't useful enough.
 
@@ -63,6 +72,7 @@ Order ID extraction was removed in v0.7: it wasn't useful enough.
 | `content.js` | The panel on Freshdesk pages |
 | `popup.html`, `popup.js` | The paste-and-check window |
 | `core.js` | Client matching and inbound email reading |
+| `background.js` | "Open as client": gets the impersonation link and opens the private window |
 | `render.js` | Shared look of the results |
 | `am-list.js` | Account manager for each fulfilment client (511 accounts, 9 Dec 2026) |
 | `warehouses.js` | Warehouse POC list (partner, address, calls, emails, notes) |
