@@ -64,13 +64,11 @@ const QQRender = (() => {
   // inboundCode: the warehouse from an inbound email, used when Salesforce has none.
   function clientCard(hit, inboundCode) {
     const c = hit.client;
-    const poc = c.p.length ? c.p : c.m;
     return `
       <div class="card">
         <div class="name">${esc(c.n)} <span class="pill ${c.s}">${c.s}</span>${c.b ? '<span class="pill blocked">Orders blocked</span>' : ""}</div>
         <div class="row"><span class="lbl">Warehouse</span><span class="val ${c.wc ? "" : "warn"}">${esc(c.w)}</span></div>
         ${warehousePoc(c.wc || inboundCode)}
-        <div class="row"><span class="lbl">POC email</span><span class="val">${poc.map(esc).join("<br>") || "Not recorded"}</span></div>
         <div class="row"><span class="lbl">Owner</span><span class="val">${esc(c.o || "Not recorded")}</span></div>
         ${c.pl ? `<div class="row"><span class="lbl">Platform</span><span class="val">${esc(c.pl)}</span></div>` : ""}
         <div class="via">Matched on ${hit.via === "asn" ? "" : hit.via === "email" ? "email " : "domain "}<b>${esc(hit.matchedOn)}</b> · <a href="${QQ.salesforceUrl(c.id)}" target="_blank" rel="noopener">Open in Salesforce ↗</a></div>
