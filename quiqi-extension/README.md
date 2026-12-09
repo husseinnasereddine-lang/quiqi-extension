@@ -2,7 +2,7 @@
 
 A small Chrome extension for testing the idea in `fulfillment-support-extension-plan.md`.
 
-- **On a Freshdesk ticket page:** a purple panel appears in the bottom-right corner. It shows which fulfilment client sent the email: status, warehouse, warehouse POC, client email, account manager, BDM and a Salesforce link. For "Inbound Booked" emails it also shows the inbound details for the FF tracker.
+- **On a Freshdesk ticket page:** a purple panel appears in the bottom-right corner. It shows which fulfilment client sent the email: status, warehouse, warehouse POC, Quiqdash login email, account manager, BDM and a Salesforce link. For "Inbound Booked" emails it also shows the inbound details for the FF tracker.
 - **From the toolbar icon:** open a Freshdesk ticket (or any page with an email) and click the Quiqi icon. It reads the page straight away and shows the results. If you've selected text on the page, it reads only that. **↻ Re-scan** reads the page again, and **Check other text instead** lets you paste text by hand.
 
 It needs no Freshdesk API key and sends nothing anywhere. It reads the text on the page and compares it with a client list saved inside the extension.
@@ -28,8 +28,13 @@ To update after a change: go to `chrome://extensions` and click the reload icon 
 - An exact email match beats a domain match. Gmail, Hotmail and similar domains never match by domain.
 - If an exact match exists, other clients on the same domain are listed underneath as a one-line hint.
 
-**Client email**
+**Quiqdash login**
 - The client's main email from the Salesforce account (the Email field). It's the Quiqdash login email for nearly every client. **Copy** copies it.
+- The "Matched on" line at the bottom says which kind of email in the ticket was recognised:
+  - **the Quiqdash login**: the sender used the account's login email.
+  - **ops contact**: one of the ops contact emails listed on the account (Ops POC Email in Salesforce).
+  - **client contact**: another contact email on the account.
+  - **email domain**: no exact email matched, only the domain (like @hilal.cc).
 
 Order ID extraction was removed in v0.7: it wasn't useful enough.
 

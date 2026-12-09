@@ -17,7 +17,7 @@ const QQRender = (() => {
     .qq .Churned { background: #f1eff5; color: #6b6480; }
     .qq .blocked { background: #fde4e4; color: #b42318; }
     .qq .row { display: flex; gap: 8px; margin-top: 5px; }
-    .qq .lbl { color: #8a7fa8; width: 74px; flex: none; }
+    .qq .lbl { color: #8a7fa8; width: 96px; flex: none; }
     .qq .val { word-break: break-word; }
     .qq .warn { color: #b42318; }
     .qq .via { font-size: 11px; color: #8a7fa8; margin-top: 6px; }
@@ -74,6 +74,16 @@ const QQRender = (() => {
     return `<div class="row"><span class="lbl">AM</span><span class="val">${val}</span></div>`;
   }
 
+  // Says which kind of client email the ticket's email matched.
+  function matchedLabel(hit) {
+    if (hit.via === "asn") return "";
+    if (hit.via === "domain") return "email domain ";
+    const e = hit.matchedOn.toLowerCase(), c = hit.client;
+    if (c.m.some((x) => x.toLowerCase() === e)) return "the Quiqdash login ";
+    if (c.p.some((x) => x.toLowerCase() === e)) return "ops contact ";
+    return "client contact ";
+  }
+
   // inboundCode: the warehouse from an inbound email, used when Salesforce has none.
   function clientCard(hit, inboundCode) {
     const c = hit.client;
@@ -82,11 +92,11 @@ const QQRender = (() => {
         <div class="name">${esc(c.n)} <span class="pill ${c.s}">${c.s}</span>${c.b ? '<span class="pill blocked">Orders blocked</span>' : ""}</div>
         <div class="row"><span class="lbl">Warehouse</span><span class="val ${c.wc ? "" : "warn"}">${esc(c.w)}</span></div>
         ${warehousePoc(c.wc || inboundCode)}
-        <div class="row"><span class="lbl">Client email</span><span class="val">${c.m.length ? `${esc(c.m[0])} <span class="mini-copy" data-copy="${esc(c.m[0])}" title="Copy the email">Copy</span>` : '<span class="warn">Not recorded</span>'}</span></div>
+        <div class="row"><span class="lbl">Quiqdash login</span><span class="val">${c.m.length ? `${esc(c.m[0])} <span class="mini-copy" data-copy="${esc(c.m[0])}" title="Copy the email">Copy</span>` : '<span class="warn">Not recorded</span>'}</span></div>
         ${amRow(c.id)}
         <div class="row"><span class="lbl">BDM</span><span class="val">${c.o === "Team" ? "None (self-signup)" : esc(c.o || "Not recorded")}</span></div>
         ${c.pl ? `<div class="row"><span class="lbl">Platform</span><span class="val">${esc(c.pl)}</span></div>` : ""}
-        <div class="via">Matched on ${hit.via === "asn" ? "" : hit.via === "email" ? "email " : "domain "}<b>${esc(hit.matchedOn)}</b> · <a href="${QQ.salesforceUrl(c.id)}" target="_blank" rel="noopener">Open in Salesforce ↗</a></div>
+        <div class="via">Matched on ${matchedLabel(hit)}<b>${esc(hit.matchedOn)}</b> · <a href="${QQ.salesforceUrl(c.id)}" target="_blank" rel="noopener">Open in Salesforce ↗</a></div>
       </div>`;
   }
 

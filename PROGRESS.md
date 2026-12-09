@@ -6,7 +6,7 @@ Owner: Hussein Nasereddine
 ## Where things stand
 
 The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.7.0) works for personal testing on Freshdesk. Hussein confirmed v0.6 works on 9 Dec. It reads the open ticket and shows:
-- the client, with status, warehouse, warehouse POC name, client email, account manager (AM), BDM and platform
+- the client, with status, warehouse, warehouse POC name, Quiqdash login email, account manager (AM), BDM and platform, plus which kind of email in the ticket matched (login, ops contact or domain)
 - the inbound details from "Inbound Booked" emails
 
 Order ID extraction was removed in v0.7.
@@ -33,6 +33,7 @@ Pushing to the FF tracker sheet is not connected yet. The folder is now tracked 
 | 9 Dec | Quiqi v0.6: account manager | New `quiqi-extension/am-list.js`: the AM (Salesforce account owner, full name) for all 511 fulfilment accounts, from Metabase (`l1_crm.sf_accounts` + `l1_crm.sf_users`, same as question 460 "CS - Client Salesforce Details"). Slack (#fulfillment-cs-am) confirms the account owner is the AM. The client card shows **AM**. The old "Owner" line was really the BDM (from question 461) and is now labelled **BDM**. Confirmed working by Hussein. |
 | 9 Dec | Healix warehouse set to EL | Hussein confirmed Healix LLC is at Emirates Logistics (EL_DXB). Salesforce has no warehouse for it, so it was set by hand in `quiqi-extension/data.js` (noted at the top of the file). Quiqi now shows Warehouse: Emirates Logistics (3PL) and WH POC: Tasleem. **Salesforce itself still needs updating.** Confirmed working by Hussein. |
 | 9 Dec | Quiqi v0.7: client email, no order IDs | The client card shows **Client email**: the client's main email from Salesforce (the Email field), with a Copy button. Hussein found these emails accurate. It's the Quiqdash login email for nearly every client. **Order ID extraction removed**: Hussein judged it not useful enough. The Order IDs section, its links to the order system and the order rules in `core.js` are gone. Tested on sample text: Healix, Fred Perry and Longchamp show their emails, and an email mentioning an order number shows no order IDs. |
+| 9 Dec | Quiqi v0.7.1: which email is the Quiqdash login | The "Client email" line is now **Quiqdash login**. The "Matched on" line says what kind of email in the ticket was recognised: the Quiqdash login, an ops contact, another client contact, or just the email domain. Prompted by Mohamed Hilal Group: the ticket came from ops contact procopio.bigtas@hilal.cc, while the login is ahmedromel@gmail.com. Tested on sample text. |
 
 ### Account managers of live fulfilment clients (9 Dec 2026)
 
