@@ -1,12 +1,12 @@
-﻿# Fulfilment Support Extension: Progress
+# Fulfilment Support Extension: Progress
 
 Last updated: 9 Dec 2026
 Owner: Hussein Nasereddine
 
 ## Where things stand
 
-The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.5.0) works for personal testing on Freshdesk. Hussein confirmed it works on 9 Dec. It reads the open ticket and shows:
-- the client, with status, warehouse, warehouse POC name, Quiqup owner and platform
+The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.6.0) works for personal testing on Freshdesk. Hussein confirmed it works on 9 Dec. It reads the open ticket and shows:
+- the client, with status, warehouse, warehouse POC name, account manager (AM), BDM and platform
 - the order IDs in the email
 - the inbound details from "Inbound Booked" emails
 
@@ -27,6 +27,7 @@ Pushing to the FF tracker sheet is not connected yet. The folder is now tracked 
 | 7 Dec | Quiqi v0.4: inbound detection | Recognises "Inbound Booked" emails, for example ticket 540724 (Healix LLC). Fills FF tracker columns A–F, H and J. Finds the client from the ASN, which starts with the Salesforce Account ID. **Copy row** pastes A to J with G and I left blank. |
 | 9 Dec | Git set up | Git 2.56.1 installed. The folder is a local Git repository, with no GitHub link. Each change is saved as a commit. |
 | 9 Dec | Quiqi v0.5: warehouse POC | One **WH POC** line on the client card, showing the POC name only: ES1 Ramesh, DIP1 Sukesh and Alvin, FSL1 Ramesh, EL_DXB Tasleem, QZ1 Waseem. From the "Partner Facility POCs" sheet, saved in `quiqi-extension/warehouses.js`. Uses the client's warehouse in Salesforce, or the inbound email's warehouse if Salesforce has none. A full contact card (address, emails, gate pass notes) was tried and dropped: Hussein wants the name only. No map links. Confirmed working by Hussein. |
+| 9 Dec | Quiqi v0.6: account manager | New `quiqi-extension/am-list.js`: the AM (Salesforce account owner, full name) for all 511 fulfilment accounts, from Metabase (`l1_crm.sf_accounts` + `l1_crm.sf_users`, same as question 460). The client card shows **AM**. The old "Owner" line was really the BDM (from question 461) and is now labelled **BDM**. Live clients (227): Tatiana Zouein 93, Lejla Nicevic 39, Michelle Vaz 25, Rajab Elali 21, Maha H Raees 14, Nayla Fadlallah 11, Team Infra (no AM, self-signup) 9, Khushpreet Kaur 7, others 8. Tested on Healix, Longchamp and Maison Ayah. |
 | 9 Dec | Client card cleanup | Removed the "POC email" row. Those were the client's own contact emails from Salesforce, not warehouse POCs. Quiqi still uses them in the background to recognise the sender. |
 
 ## FF tracker mapping (as built)

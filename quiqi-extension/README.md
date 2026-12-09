@@ -2,7 +2,7 @@
 
 A small Chrome extension for testing the idea in `fulfillment-support-extension-plan.md`.
 
-- **On a Freshdesk ticket page:** a purple panel appears in the bottom-right corner. It shows which fulfilment client sent the email (status, warehouse, warehouse POC, Quiqup owner, Salesforce link) and the order IDs it found. Click an order ID to open it in the OMS (`business-ae-beta.quiqup.com/order/<id>`). Click **Copy** to copy it.
+- **On a Freshdesk ticket page:** a purple panel appears in the bottom-right corner. It shows which fulfilment client sent the email (status, warehouse, warehouse POC, account manager, BDM, Salesforce link) and the order IDs it found. Click an order ID to open it in the OMS (`business-ae-beta.quiqup.com/order/<id>`). Click **Copy** to copy it.
 - **From the toolbar icon:** open a Freshdesk ticket (or any page with an email) and click the Quiqi icon. It reads the page straight away and shows the results. If you've selected text on the page, it reads only that. **↻ Re-scan** reads the page again, and **Check other text instead** lets you paste text by hand.
 
 It needs no Freshdesk API key and sends nothing anywhere. It reads the text on the page and compares it with a client list saved inside the extension.
@@ -33,6 +33,12 @@ To update after a change: go to `chrome://extensions` and click the reload icon 
 - Words just before a number decide the label: "order" or "tracking" mean Quiqup. "Partner", "ref", "Shopify", "#" or "store" mean partner. Without such words, the label is based on length and marked "(likely)".
 - Phone numbers, amounts (AED), invoice, VAT and account numbers, dates and decimals are ignored.
 
+**Account manager (AM) and BDM**
+- **AM** is the client's account owner in Salesforce, with full name, from `am-list.js` (same source as Metabase question 460 "CS - Client Salesforce Details").
+- "None assigned (self-signup, Customer Support)" means Salesforce has no person on the account ("Team Infra").
+- "(no longer active)" means the AM has left Salesforce.
+- **BDM** is the person who signed the client (first name only). Before v0.6 this line was labelled "Owner" by mistake.
+
 **Warehouse POC**
 - The client card shows a **WH POC** line under Warehouse: the POC name for that client's warehouse.
 - It uses the client's warehouse in Salesforce. If Salesforce has none, it uses the warehouse from an inbound email.
@@ -54,6 +60,7 @@ To update after a change: go to `chrome://extensions` and click the reload icon 
 | `popup.html`, `popup.js` | The paste-and-check window |
 | `core.js` | Client matching and order ID rules |
 | `render.js` | Shared look of the results |
+| `am-list.js` | Account manager for each fulfilment client (511 accounts, 9 Dec 2026) |
 | `warehouses.js` | Warehouse POC list (partner, address, calls, emails, notes) |
 | `data.js` | Client snapshot. It contains client contact emails, so don't share it outside Quiqup |
 | `icons/` | Toolbar icons |

@@ -51,6 +51,7 @@ const QQRender = (() => {
     .qq .act.primary[disabled] { background: #cfc4e6; cursor: not-allowed; }
     .qq .act.ghost { background: #ece6f8; color: #5b2bb5; }
     .qq a[href^="tel:"] { white-space: nowrap; }
+    .qq .muted-inline { color: #8a7fa8; font-size: 11px; }
   `;
 
   // The warehouse POC name(s) from warehouses.js, on one line.
@@ -61,6 +62,16 @@ const QQRender = (() => {
     return `<div class="row"><span class="lbl">WH POC</span><span class="val">${people}</span></div>`;
   }
 
+  // The account manager (Salesforce account owner) from am-list.js.
+  function amRow(id) {
+    const am = typeof QQ_AMS !== "undefined" && QQ_AMS.byId[id];
+    let val;
+    if (!am || !am.n) val = '<span class="warn">Not recorded</span>';
+    else if (am.n === "Team Infra") val = '<span class="warn">None assigned</span> <span class="muted-inline">(self-signup, Customer Support)</span>';
+    else val = esc(am.n) + (am.a ? "" : ' <span class="muted-inline">(no longer active)</span>');
+    return `<div class="row"><span class="lbl">AM</span><span class="val">${val}</span></div>`;
+  }
+
   // inboundCode: the warehouse from an inbound email, used when Salesforce has none.
   function clientCard(hit, inboundCode) {
     const c = hit.client;
@@ -69,7 +80,8 @@ const QQRender = (() => {
         <div class="name">${esc(c.n)} <span class="pill ${c.s}">${c.s}</span>${c.b ? '<span class="pill blocked">Orders blocked</span>' : ""}</div>
         <div class="row"><span class="lbl">Warehouse</span><span class="val ${c.wc ? "" : "warn"}">${esc(c.w)}</span></div>
         ${warehousePoc(c.wc || inboundCode)}
-        <div class="row"><span class="lbl">Owner</span><span class="val">${esc(c.o || "Not recorded")}</span></div>
+        ${amRow(c.id)}
+        <div class="row"><span class="lbl">BDM</span><span class="val">${c.o === "Team" ? "None (self-signup)" : esc(c.o || "Not recorded")}</span></div>
         ${c.pl ? `<div class="row"><span class="lbl">Platform</span><span class="val">${esc(c.pl)}</span></div>` : ""}
         <div class="via">Matched on ${hit.via === "asn" ? "" : hit.via === "email" ? "email " : "domain "}<b>${esc(hit.matchedOn)}</b> · <a href="${QQ.salesforceUrl(c.id)}" target="_blank" rel="noopener">Open in Salesforce ↗</a></div>
       </div>`;
