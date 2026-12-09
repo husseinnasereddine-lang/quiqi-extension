@@ -73,11 +73,11 @@ const QQ = (() => {
   // ---------- Inbound booking emails ----------
   // Example: "Inbound 001P4000012LWpfIAG-261116-002 at Emirates Logistics: 2026-11-19 09:00 UTC – 2026-11-19 10:00 UTC"
   const WAREHOUSE_NAMES = [
-    [/emirates\s*logistics|\bEL\b|EL_DXB/i, "Emirates Logistics (EL)"],
-    [/\bDIP\b/i, "Quiqup DIP"],
-    [/\bDWC\b|\bFSL\b/i, "Quiqup DWC (FSL)"],
-    [/al\s*quoz|\bQZ1?\b/i, "Quiqup Al Quoz 1"],
-    [/\bES1?\b/i, "Quiqup ES"],
+    [/emirates\s*logistics|\bEL\b|EL_DXB/i, "Emirates Logistics (EL)", "EL_DXB"],
+    [/\bDIP1?\b|trilogi/i, "Quiqup DIP", "DIP1"],
+    [/\bDWC\b|\bFSL1?\b|freight\s*systems/i, "Quiqup DWC (FSL)", "FSL1"],
+    [/al\s*quoz|\bQZ1?\b/i, "Quiqup Al Quoz 1", "QZ1"],
+    [/\bES1?\b|eshopify/i, "Quiqup ES", "ES1"],
   ];
   const DUBAI_OFFSET_HOURS = 4;
   const EXPECTED_DAYS_AFTER = 3;
@@ -146,6 +146,7 @@ const QQ = (() => {
       clientNameInEmail: clientFromText.trim(),
       client,
       warehouse: whHit ? whHit[1] : whText || "",
+      warehouseCode: whHit ? whHit[2] : "",
       warehouseInEmail: whText,
       inboundType: field(text, "Inbound\\s*Type"),
       scheduledDate,

@@ -33,6 +33,12 @@ To update after a change: go to `chrome://extensions` and click the reload icon 
 - Words just before a number decide the label: "order" or "tracking" mean Quiqup. "Partner", "ref", "Shopify", "#" or "store" mean partner. Without such words, the label is based on length and marked "(likely)".
 - Phone numbers, amounts (AED), invoice, VAT and account numbers, dates and decimals are ignored.
 
+**Warehouse contacts**
+- Whenever Quiqi knows the warehouse, it shows a "Warehouse contacts" card with the partner name, address, gate pass notes, people to call and every POC email, plus a **Copy all emails** button.
+- The warehouse comes from the inbound email first, then from each matched client's warehouse in Salesforce. If they differ, both cards show.
+- Emails marked red in the source sheet are shown in red.
+- Source: the "Partner Facility POCs" sheet, saved in `warehouses.js`. Edit that file when a contact changes.
+
 ## Limits of this demo
 
 - **The client list is a snapshot** from Metabase ("FF Salesforce accounts"), taken 7 Dec 2026: 442 UAE fulfilment accounts (Live, Onboarding and Churned). It won't know about clients added after that date.
@@ -49,5 +55,6 @@ To update after a change: go to `chrome://extensions` and click the reload icon 
 | `popup.html`, `popup.js` | The paste-and-check window |
 | `core.js` | Client matching and order ID rules |
 | `render.js` | Shared look of the results |
+| `warehouses.js` | Warehouse POC list (partner, address, calls, emails, notes) |
 | `data.js` | Client snapshot. It contains client contact emails, so don't share it outside Quiqup |
 | `icons/` | Toolbar icons |

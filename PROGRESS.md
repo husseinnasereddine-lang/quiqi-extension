@@ -1,11 +1,11 @@
-# Fulfilment Support Extension: Progress
+﻿# Fulfilment Support Extension: Progress
 
-Last updated: 7 Dec 2026, 15:35 (Dubai)
+Last updated: 9 Dec 2026
 Owner: Hussein Nasereddine
 
 ## Where things stand
 
-The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.4.0) works for personal testing on Freshdesk. It reads the open ticket and shows the client, order IDs and inbound details. Pushing to the FF tracker sheet is not connected yet.
+The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.5.0) works for personal testing on Freshdesk. It reads the open ticket and shows the client, order IDs and inbound details. Pushing to the FF tracker sheet is not connected yet.
 
 ## Done
 
@@ -19,7 +19,9 @@ The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.4.0) wo
 | 7 Dec | Quiqi v0.2: reads the page automatically | Clicking the icon reads the open ticket, no pasting. If text is selected, it reads only the selection. |
 | 7 Dec | Quiqi v0.2.1: fix for "couldn't read" | Second way to read the page through the panel, support for `freshworks.com` addresses, and the error reason shown in the popup. Confirmed working by Hussein. |
 | 7 Dec | Quiqi v0.3: order IDs open in the OMS | Click an ID to open `https://business-ae-beta.quiqup.com/order/<id>`. Separate Copy button. |
-| 7 Dec | Quiqi v0.4: inbound detection | Recognises "Inbound Booked" emails, for example ticket 540724 (Healix LLC). Fills FF tracker columns A–F, H and J. Finds the client from the ASN, which starts with the Salesforce Account ID. **Copy row** pastes A to J with G and I left blank. |
+| 7 Dec | Quiqi v0.4: inbound detection | Recognises "Inbound Booked" emails, for example ticket 540724 (Healix LLC). Fills FF tracker columns Aâ€“F, H and J. Finds the client from the ASN, which starts with the Salesforce Account ID. **Copy row** pastes A to J with G and I left blank. |
+
+| 9 Dec | Quiqi v0.5: warehouse contacts | Card with partner, address, gate pass notes, call contacts and POC emails (with **Copy all emails**) for ES1 (Eshopify), DIP1 (Trilogi), FSL1 (FSL DWC), EL_DXB (Emirates Logistics) and QZ1 (Al Quoz). From the "Partner Facility POCs" sheet. Map links left out on purpose. |
 
 ## FF tracker mapping (as built)
 
@@ -48,6 +50,9 @@ The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.4.0) wo
 4. Test Quiqi on more real tickets, and adjust the order ID rules for any misses.
 
 ## Open questions
+
+- Confirm the warehouse mapping: Quiqup ES (ES1) = Eshopify and Quiqup DIP (DIP1) = Trilogi (GMG, DIP 2).
+- What does the red highlight mean in the POC sheet (johnson@quiqup.com under DWC, Ron@emirateslogistics.com under EL)?
 
 - Which other partner order ID formats do clients use, besides 7 digits?
 - Should the warehouse come from the email (current) or from Salesforce when they disagree?
