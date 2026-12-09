@@ -27,8 +27,32 @@ Pushing to the FF tracker sheet is not connected yet. The folder is now tracked 
 | 7 Dec | Quiqi v0.4: inbound detection | Recognises "Inbound Booked" emails, for example ticket 540724 (Healix LLC). Fills FF tracker columns A–F, H and J. Finds the client from the ASN, which starts with the Salesforce Account ID. **Copy row** pastes A to J with G and I left blank. |
 | 9 Dec | Git set up | Git 2.56.1 installed. The folder is a local Git repository, with no GitHub link. Each change is saved as a commit. |
 | 9 Dec | Quiqi v0.5: warehouse POC | One **WH POC** line on the client card, showing the POC name only: ES1 Ramesh, DIP1 Sukesh and Alvin, FSL1 Ramesh, EL_DXB Tasleem, QZ1 Waseem. From the "Partner Facility POCs" sheet, saved in `quiqi-extension/warehouses.js`. Uses the client's warehouse in Salesforce, or the inbound email's warehouse if Salesforce has none. A full contact card (address, emails, gate pass notes) was tried and dropped: Hussein wants the name only. No map links. Confirmed working by Hussein. |
-| 9 Dec | Quiqi v0.6: account manager | New `quiqi-extension/am-list.js`: the AM (Salesforce account owner, full name) for all 511 fulfilment accounts, from Metabase (`l1_crm.sf_accounts` + `l1_crm.sf_users`, same as question 460). The client card shows **AM**. The old "Owner" line was really the BDM (from question 461) and is now labelled **BDM**. Live clients (227): Tatiana Zouein 93, Lejla Nicevic 39, Michelle Vaz 25, Rajab Elali 21, Maha H Raees 14, Nayla Fadlallah 11, Team Infra (no AM, self-signup) 9, Khushpreet Kaur 7, others 8. Tested on Healix, Longchamp and Maison Ayah. |
 | 9 Dec | Client card cleanup | Removed the "POC email" row. Those were the client's own contact emails from Salesforce, not warehouse POCs. Quiqi still uses them in the background to recognise the sender. |
+| 9 Dec | Quiqdash login email research | The Salesforce account "Email" field (`email_c`) is the Quiqdash login email for nearly every fulfilment client. Checked against the Quiqdash user table `l1_core.core_users`: same email for all but about 13 clients. That table stopped updating on 1 Oct 2026. Not added to Quiqi yet. |
+| 9 Dec | Quiqi v0.6: account manager | New `quiqi-extension/am-list.js`: the AM (Salesforce account owner, full name) for all 511 fulfilment accounts, from Metabase (`l1_crm.sf_accounts` + `l1_crm.sf_users`, same as question 460 "CS - Client Salesforce Details"). Slack (#fulfillment-cs-am) confirms the account owner is the AM. The client card shows **AM**. The old "Owner" line was really the BDM (from question 461) and is now labelled **BDM**. Confirmed working by Hussein. |
+
+### Account managers of live fulfilment clients (9 Dec 2026)
+
+227 live clients (208 UAE, 19 KSA), not counting one test account and one warehouse sub-account. Source: Metabase, raw tables nobody has checked yet.
+
+| AM | Live clients |
+|---|---|
+| Tatiana Zouein | 93 (41%) |
+| Lejla Nicevic | 39 |
+| Michelle Vaz | 25 |
+| Rajab Elali | 21 |
+| Maha H Raees | 14 |
+| Nayla Fadlallah | 11 (all KSA) |
+| None assigned ("Team Infra", self-signup) | 9 |
+| Khushpreet Kaur | 7 |
+| Karishma Iyer, Houssam Alameddine, Beth Carter, Tim Linssen | 8 together |
+
+- Many of Tatiana's accounts are likely run by Customer Support, not her personally. In October Houssam handed his self-signup accounts to support, and he's the BDM on 28 of her 93.
+- The AM and the BDM are different people for 172 of the 227 live clients.
+
+**AM vs BDM:**
+- **AM (account manager)** is the account owner in Salesforce: the person looking after the client now.
+- **BDM (business development manager)** is the salesperson who signed the client (Salesforce field `bdm_c`). They usually stop handling the client once it's live.
 
 ## FF tracker mapping (as built)
 
@@ -64,6 +88,9 @@ Pushing to the FF tracker sheet is not connected yet. The folder is now tracked 
 ## Open questions
 
 - Confirm the warehouse mapping: Quiqup ES (ES1) = Eshopify and Quiqup DIP (DIP1) = Trilogi (GMG, DIP 2). The WH POC names rely on this.
+- Should Quiqi show the Quiqdash login email? Salesforce's Email field covers almost everyone. For the ~13 that differ, the Quiqdash email is likely right.
+- Is Tatiana the real AM for her 93 live clients, or the default owner for accounts handled by Customer Support? Worth asking her.
+- How often should `am-list.js` be refreshed? AMs change in Salesforce, and Quiqi only knows the 9 Dec list.
 - Which other partner order ID formats do clients use, besides 7 digits?
 - Should the warehouse come from the email or from Salesforce when they disagree? Today the inbound card uses the email, and the WH POC uses Salesforce first.
 - How often should the client list be refreshed? It's currently a snapshot from 7 Dec 2026, so clients added later won't be recognised. The warehouse POC list is from 9 Dec 2026.
@@ -77,5 +104,6 @@ Pushing to the FF tracker sheet is not connected yet. The folder is now tracked 
 | `fulfillment-support-extension-plan.md` | The plan |
 | `Active Fulfilment Clients 2026-12-07.xlsx` | Live fulfilment client list |
 | `quiqi-extension/` | The Chrome extension (load it in `chrome://extensions` with Load unpacked). See its README. |
+| `quiqi-extension/am-list.js` | Account manager for each fulfilment client (9 Dec 2026) |
 | `quiqi-extension/warehouses.js` | Warehouse POC list. Edit it when a POC changes. |
 | `.gitignore` | Files Git should skip (temp and system files) |
