@@ -5,7 +5,12 @@ Owner: Hussein Nasereddine
 
 ## Where things stand
 
-The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.5.0) works for personal testing on Freshdesk. It reads the open ticket and shows the client, order IDs and inbound details. Pushing to the FF tracker sheet is not connected yet.
+The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.5.0) works for personal testing on Freshdesk. Hussein confirmed it works on 9 Dec. It reads the open ticket and shows:
+- the client, with status, warehouse, warehouse POC name, Quiqup owner and platform
+- the order IDs in the email
+- the inbound details from "Inbound Booked" emails
+
+Pushing to the FF tracker sheet is not connected yet. The folder is now tracked with Git, on this computer only.
 
 ## Done
 
@@ -20,8 +25,9 @@ The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.5.0) wo
 | 7 Dec | Quiqi v0.2.1: fix for "couldn't read" | Second way to read the page through the panel, support for `freshworks.com` addresses, and the error reason shown in the popup. Confirmed working by Hussein. |
 | 7 Dec | Quiqi v0.3: order IDs open in the OMS | Click an ID to open `https://business-ae-beta.quiqup.com/order/<id>`. Separate Copy button. |
 | 7 Dec | Quiqi v0.4: inbound detection | Recognises "Inbound Booked" emails, for example ticket 540724 (Healix LLC). Fills FF tracker columns A–F, H and J. Finds the client from the ASN, which starts with the Salesforce Account ID. **Copy row** pastes A to J with G and I left blank. |
-
-| 9 Dec | Quiqi v0.5: warehouse POC | One **WH POC** line on the client card: the POC name for the client's warehouse (name only, as Hussein asked). ES1 Ramesh, DIP1 Sukesh and Alvin, FSL1 Ramesh, EL_DXB Tasleem, QZ1 Waseem. From the "Partner Facility POCs" sheet. Hussein asked for the POC only, not the full contact card. |
+| 9 Dec | Git set up | Git 2.56.1 installed. The folder is a local Git repository, with no GitHub link. Each change is saved as a commit. |
+| 9 Dec | Quiqi v0.5: warehouse POC | One **WH POC** line on the client card, showing the POC name only: ES1 Ramesh, DIP1 Sukesh and Alvin, FSL1 Ramesh, EL_DXB Tasleem, QZ1 Waseem. From the "Partner Facility POCs" sheet, saved in `quiqi-extension/warehouses.js`. Uses the client's warehouse in Salesforce, or the inbound email's warehouse if Salesforce has none. A full contact card (address, emails, gate pass notes) was tried and dropped: Hussein wants the name only. No map links. Confirmed working by Hussein. |
+| 9 Dec | Client card cleanup | Removed the "POC email" row. Those were the client's own contact emails from Salesforce, not warehouse POCs. Quiqi still uses them in the background to recognise the sender. |
 
 ## FF tracker mapping (as built)
 
@@ -48,15 +54,18 @@ The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.5.0) wo
 2. Confirm the two assumptions above (New Client rule, Booked date = scheduled date).
 3. Check whether partner order IDs open in the OMS, or only Quiqup order IDs.
 4. Test Quiqi on more real tickets, and adjust the order ID rules for any misses.
+5. Fix the small issues found in the 9 Dec code review:
+   - "Order #27919848" is labelled a partner order because of the `#`. It should be a Quiqup order.
+   - When the ASN client isn't recognised, column A of the copied row says "No" instead of being left blank.
+   - The popup reads every frame on the page, so text from other tickets on screen can get mixed in.
+   - The plan file still says "nothing built yet".
 
 ## Open questions
 
-- Confirm the warehouse mapping: Quiqup ES (ES1) = Eshopify and Quiqup DIP (DIP1) = Trilogi (GMG, DIP 2).
-- What does the red highlight mean in the POC sheet (johnson@quiqup.com under DWC, Ron@emirateslogistics.com under EL)?
-
+- Confirm the warehouse mapping: Quiqup ES (ES1) = Eshopify and Quiqup DIP (DIP1) = Trilogi (GMG, DIP 2). The WH POC names rely on this.
 - Which other partner order ID formats do clients use, besides 7 digits?
-- Should the warehouse come from the email (current) or from Salesforce when they disagree?
-- How often should the client list be refreshed? It's currently a snapshot from 7 Dec 2026, so clients added later won't be recognised.
+- Should the warehouse come from the email or from Salesforce when they disagree? Today the inbound card uses the email, and the WH POC uses Salesforce first.
+- How often should the client list be refreshed? It's currently a snapshot from 7 Dec 2026, so clients added later won't be recognised. The warehouse POC list is from 9 Dec 2026.
 - Longer term: get a Freshdesk admin to allow a proper Freshdesk app for the whole team.
 
 ## Files in this folder
@@ -67,3 +76,5 @@ The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.5.0) wo
 | `fulfillment-support-extension-plan.md` | The plan |
 | `Active Fulfilment Clients 2026-12-07.xlsx` | Live fulfilment client list |
 | `quiqi-extension/` | The Chrome extension (load it in `chrome://extensions` with Load unpacked). See its README. |
+| `quiqi-extension/warehouses.js` | Warehouse POC list. Edit it when a POC changes. |
+| `.gitignore` | Files Git should skip (temp and system files) |
