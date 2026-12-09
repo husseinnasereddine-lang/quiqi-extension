@@ -8,7 +8,22 @@
   function ticketText() {
     // Prefer the main content area, so the ticket list on the left is not scanned.
     const main = document.querySelector("main, [role='main'], .ticket-details, #ticket-details");
-    return (main || document.body).innerText || "";
+    return ((main || document.body).innerText || "") + "\n" + contactInfoText();
+  }
+
+  // Freshdesk's "Contact info" box (with the requester's email) is a sealed-off web component
+  // (shadow DOM), so innerText skips it. Read the text inside it separately.
+  function contactInfoText() {
+    const out = [];
+    const grab = (root) => {
+      const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => /^(STYLE|SCRIPT)$/.test(n.parentNode && n.parentNode.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+      while (w.nextNode()) out.push(w.currentNode.nodeValue);
+      root.querySelectorAll("*").forEach((el) => { if (el.shadowRoot) grab(el.shadowRoot); });
+    };
+    document.querySelectorAll("*").forEach((el) => {
+      if (el.shadowRoot && /contact/i.test(el.tagName) && el.id !== "quiqi-host") grab(el.shadowRoot);
+    });
+    return out.join(" ");
   }
 
   function build() {
@@ -81,4 +96,6 @@
   const observer = new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(scan, 900); });
   observer.observe(document.documentElement, { childList: true, subtree: true });
   setTimeout(scan, 1200);
+  // The Contact info box loads late and its changes don't trigger the observer: check again.
+  setInterval(scan, 3000);
 })();

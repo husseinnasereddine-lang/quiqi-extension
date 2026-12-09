@@ -39,7 +39,15 @@ function grabPageText() {
   const sel = String(window.getSelection() || "").trim();
   if (sel) return { sel: true, text: sel };
   const main = document.querySelector("main, [role='main'], .ticket-details, #ticket-details");
-  return { sel: false, text: (main || document.body || {}).innerText || "" };
+  // Freshdesk's "Contact info" box is a shadow DOM component that innerText skips: read it too.
+  const out = [];
+  const grab = (root) => {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => /^(STYLE|SCRIPT)$/.test(n.parentNode && n.parentNode.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    while (w.nextNode()) out.push(w.currentNode.nodeValue);
+    root.querySelectorAll("*").forEach((el) => { if (el.shadowRoot) grab(el.shadowRoot); });
+  };
+  document.querySelectorAll("*").forEach((el) => { if (el.shadowRoot && /contact/i.test(el.tagName) && el.id !== "quiqi-host") grab(el.shadowRoot); });
+  return { sel: false, text: ((main || document.body || {}).innerText || "") + "\n" + out.join(" ") };
 }
 
 async function readCurrentTab() {
