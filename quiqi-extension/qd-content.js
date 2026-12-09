@@ -14,6 +14,11 @@
     show();
   });
 
+  // Lets the toolbar popup show the same order.
+  chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+    if (msg && msg.type === "quiqi-get-order") reply(order && order.id === currentOrderId() ? order : null);
+  });
+
   function currentOrderId() {
     const m = location.pathname.match(ORDER_URL);
     return m ? m[1] : null;

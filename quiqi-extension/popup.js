@@ -19,6 +19,15 @@ function show(text, sourceLabel) {
     : "No known client on this page";
 }
 
+function showOrder(order) {
+  const res = QQRender.orderHtml(order);
+  $("out").innerHTML = res.markup;
+  QQRender.wireCopy($("out"));
+  $("src").textContent = `Read Quiqdash order ${order.id}`;
+  $("face").textContent = "^ᴗ^";
+  $("sub").textContent = res.client ? "Found the client (fulfilment)" : "Found the client of this order";
+}
+
 function showMessage(msg) {
   $("out").innerHTML = `<div class="loading">${QQRender.esc(msg)}</div>`;
   $("face").textContent = "•_•";
@@ -45,6 +54,14 @@ async function readCurrentTab() {
   try { host = new URL(tab.url).hostname; } catch (e) { /* no url */ }
   if (!tab || !/^https?:/.test(tab.url || "")) {
     return showMessage("Open a Freshdesk ticket (or any email page) first, then click Quiqi.");
+  }
+
+  // Quiqdash order page: the client isn't in the page text, so ask Quiqi's order panel for it.
+  if (host === "business-ae-beta.quiqup.com" && /^\/order\/\d+/.test(new URL(tab.url).pathname)) {
+    let order = null;
+    try { order = await chrome.tabs.sendMessage(tab.id, { type: "quiqi-get-order" }); } catch (e) { /* panel not loaded */ }
+    if (order && order.id) return showOrder(order);
+    return showMessage("Quiqi hasn't read this order yet. Reload the order page, then click Quiqi again.");
   }
 
   const errors = [];
