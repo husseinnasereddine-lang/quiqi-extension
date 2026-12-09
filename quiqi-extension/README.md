@@ -34,7 +34,7 @@ To update after a change: go to `chrome://extensions` and click the reload icon 
 - Phone numbers, amounts (AED), invoice, VAT and account numbers, dates and decimals are ignored.
 
 **Warehouse POC**
-- The client card shows a **WH POC** line under Warehouse: the POC name and number for that client's warehouse.
+- The client card shows a **WH POC** line under Warehouse: the POC name for that client's warehouse.
 - It uses the client's warehouse in Salesforce. If Salesforce has none, it uses the warehouse from an inbound email.
 - Source: the "Partner Facility POCs" sheet, saved in `warehouses.js`. Edit that file when a POC changes.
 

@@ -53,11 +53,11 @@ const QQRender = (() => {
     .qq a[href^="tel:"] { white-space: nowrap; }
   `;
 
-  // The warehouse POC (name and number) from warehouses.js, on one line.
+  // The warehouse POC name(s) from warehouses.js, on one line.
   function warehousePoc(code) {
     const w = code && QQ_WAREHOUSES.byCode[code];
     if (!w || !w.calls.length) return "";
-    const people = w.calls.map((p) => `${esc(p.n)} · <a href="tel:${esc(p.t.replace(/\s/g, ""))}">${esc(p.t)}</a>`).join("<br>");
+    const people = w.calls.map((p) => esc(p.n)).join(", ");
     return `<div class="row"><span class="lbl">WH POC</span><span class="val">${people}</span></div>`;
   }
 
