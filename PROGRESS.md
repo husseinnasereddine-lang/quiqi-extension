@@ -1,11 +1,11 @@
 # Fulfilment Support Extension: Progress
 
-Last updated: 9 Dec 2026
+Last updated: 10 Dec 2026
 Owner: Hussein Nasereddine
 
 ## Where things stand
 
-The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.9.2) works for personal testing on Freshdesk. Hussein confirmed v0.7.1 works on 9 Dec; v0.8 (Open as client) and v0.9 (Quiqdash order panel) were confirmed working by Hussein on 9 Dec; so was v0.9.1 (popup on order pages). It reads the open ticket and shows:
+The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.9.3) works for personal testing on Freshdesk. Hussein confirmed v0.7.1 works on 9 Dec; v0.8 (Open as client) and v0.9 (Quiqdash order panel) were confirmed working by Hussein on 9 Dec; so was v0.9.1 (popup on order pages). It reads the open ticket and shows:
 - the client, with status, warehouse, warehouse POC name, Quiqdash login email, account manager (AM), BDM and platform, plus which kind of email in the ticket matched (login, ops contact or domain)
 - the inbound details from "Inbound Booked" emails
 
@@ -39,6 +39,7 @@ Pushing to the FF tracker sheet is not connected yet. The folder is now tracked 
 | 9 Dec | Quiqi v0.9.1: toolbar popup on Quiqdash orders | Clicking the Quiqi icon on a Quiqdash order page said "No known client on this page", because the popup only reads page text and the client's email isn't in it. The popup now asks the order panel for the order's client and shows the same card, with Open as client. Confirmed working by Hussein. |
 | 9 Dec | Quiqi v0.9.2: reads Freshdesk's Contact info box | Ticket 552602 (The Dungeon FF) showed "Unknown sender". The email body had no client email, and the requester's email (`fulfillment@thedungeon.ae`) is only in Freshdesk's **Contact info** box. That box is a sealed-off web component (shadow DOM), so normal page reading skipped it. Quiqi (panel and popup) now also reads inside the Contact info box, and re-checks every 3 seconds because the box loads late. Checked on ticket 552602 in Chrome: the new reading finds `fulfillment@thedungeon.ae` and nothing else. After reloading Quiqi, the panel on ticket 552602 shows The Dungeon FF (Live, Quiqup DIP, AM Lejla Nicevic, matched on the Quiqdash login). It can take a few seconds after the page opens, because the Contact info box loads late. |
 | 9 Dec | Ella cosmetics warehouse set to EL | Hussein confirmed Ella cosmetics (Live) is at Emirates Logistics (EL_DXB). Salesforce has no warehouse for it, so it was set by hand in `quiqi-extension/data.js`, like Healix. Quiqi now shows Warehouse: Emirates Logistics (3PL) and WH POC: Tasleem. **Salesforce itself still needs updating.** |
+| 10 Dec | Quiqi v0.9.3: minimise is remembered | Hussein asked for the bottom-right panel to remember when he minimises it. Clicking **–** now saves that choice in Chrome (`chrome.storage.local`), shared by Freshdesk and Quiqdash pages and all tabs: the panel stays a small purple square on every ticket and order until it is opened again. The square shows a small number when a client is found (on Quiqdash order pages it always shows 1). Checked the save-and-share logic on a test page; not yet tried in Chrome. |
 
 ### Account managers of live fulfilment clients (9 Dec 2026)
 

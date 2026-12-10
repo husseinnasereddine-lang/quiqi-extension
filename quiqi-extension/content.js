@@ -4,6 +4,8 @@
 (() => {
   const TICKET_URL = /\/(a\/)?tickets\/\d+/;
   let host, shadow, body, collapsed = false, lastText = "", timer = null;
+  // Stay minimised if the user minimised Quiqi on another page.
+  QQRender.rememberCollapsed((v) => { if (v !== collapsed) { collapsed = v; if (host) render(); } });
 
   function ticketText() {
     // Prefer the main content area, so the ticket list on the left is not scanned.
@@ -47,7 +49,7 @@
     if (collapsed) {
       const n = res.clients.length;
       wrap.innerHTML = `<div class="mini" title="Quiqi: click to open">•ᴗ•${n ? `<span class="badge">${n}</span>` : ""}</div>`;
-      wrap.firstElementChild.onclick = () => { collapsed = false; render(); };
+      wrap.firstElementChild.onclick = () => { collapsed = false; QQRender.saveCollapsed(false); render(); };
       return;
     }
     const mood = res.clients.length ? "•ᴗ•" : "•_•";
@@ -66,7 +68,7 @@
         <div class="foot">Demo · client data snapshot ${QQ_DATA.snapshot} · UAE fulfilment only</div>
       </div>`;
     QQRender.wireCopy(shadow);
-    shadow.getElementById("min").onclick = (e) => { e.stopPropagation(); collapsed = true; render(res); };
+    shadow.getElementById("min").onclick = (e) => { e.stopPropagation(); collapsed = true; QQRender.saveCollapsed(true); render(res); };
     shadow.getElementById("sel").onclick = (e) => {
       e.stopPropagation();
       const sel = String(window.getSelection() || "").trim();

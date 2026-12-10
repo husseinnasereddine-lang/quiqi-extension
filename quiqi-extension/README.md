@@ -51,6 +51,10 @@ To update after a change: go to `chrome://extensions` and click the reload icon 
 - The email comes from the order's data: the Quiqdash user who placed the order. If a Quiqup staff member placed it, Quiqi uses the account's main email instead (fulfilment clients only).
 - How it reads it: Quiqdash loads the order's details in the background; Quiqi watches that one answer (`qd-hook.js`) and takes four fields: account ID, brand name, and the name and email of the user who placed the order. It changes nothing on the page and sends nothing elsewhere.
 
+**Minimise is remembered (v0.9.3)**
+- Click **–** to shrink the panel to a small purple square. It stays small on every ticket and order, in every tab, until you click the square to open it again.
+- The square shows a small number when Quiqi has found a client, so you know when it's worth opening.
+
 Order ID extraction was removed in v0.7: it wasn't useful enough.
 
 **Account manager (AM) and BDM**

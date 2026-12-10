@@ -7,6 +7,8 @@
 
   const ORDER_URL = /^\/order\/(\d+)/;
   let host, shadow, order = null, collapsed = false;
+  // Stay minimised if the user minimised Quiqi on another page.
+  QQRender.rememberCollapsed((v) => { if (v !== collapsed) { collapsed = v; if (host) render(); } });
 
   window.addEventListener("message", (e) => {
     if (e.source !== window || !e.data || e.data.__quiqi !== "order" || !e.data.order) return;
@@ -45,8 +47,8 @@
   function render() {
     const wrap = shadow.getElementById("wrap");
     if (collapsed) {
-      wrap.innerHTML = `<div class="mini" title="Quiqi: click to open">•ᴗ•</div>`;
-      wrap.firstElementChild.onclick = () => { collapsed = false; render(); };
+      wrap.innerHTML = `<div class="mini" title="Quiqi: click to open">•ᴗ•<span class="badge">1</span></div>`;
+      wrap.firstElementChild.onclick = () => { collapsed = false; QQRender.saveCollapsed(false); render(); };
       return;
     }
     const res = QQRender.orderHtml(order);
@@ -61,7 +63,7 @@
         <div class="foot">Demo · ${res.client ? "fulfilment client details from the " + QQ_DATA.snapshot + " snapshot" : "client from this order"}</div>
       </div>`;
     QQRender.wireCopy(shadow);
-    shadow.getElementById("min").onclick = (e) => { e.stopPropagation(); collapsed = true; render(); };
+    shadow.getElementById("min").onclick = (e) => { e.stopPropagation(); collapsed = true; QQRender.saveCollapsed(true); render(); };
   }
 
   // Quiqdash is a single-page app: hide the panel when you leave the order.

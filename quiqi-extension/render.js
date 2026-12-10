@@ -247,5 +247,17 @@ const QQRender = (() => {
     });
   }
 
-  return { STYLES, PANEL_STYLES, html, orderHtml, wireCopy, esc, TRACKER_COLUMNS };
+  // The panel's minimised state, remembered across pages and tabs (Freshdesk and Quiqdash share it).
+  // onChange(collapsed) runs once with the saved value and again whenever it changes in any tab.
+  function rememberCollapsed(onChange) {
+    try {
+      chrome.storage.local.get("qqCollapsed").then((r) => onChange(!!r.qqCollapsed)).catch(() => {});
+      chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.qqCollapsed) onChange(!!ch.qqCollapsed.newValue); });
+    } catch (e) { /* storage not available: keep the default (open) */ }
+  }
+  function saveCollapsed(v) {
+    try { chrome.storage.local.set({ qqCollapsed: !!v }); } catch (e) { /* Quiqi was reloaded: ignore */ }
+  }
+
+  return { STYLES, PANEL_STYLES, rememberCollapsed, saveCollapsed, html, orderHtml, wireCopy, esc, TRACKER_COLUMNS };
 })();
