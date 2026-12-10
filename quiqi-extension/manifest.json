@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Quiqi - Fulfilment Support Helper (demo)",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Demo: click the icon on a Freshdesk ticket to see the fulfilment client, their email, warehouse, warehouse POC and account manager.",
   "icons": {
     "16": "icons/icon16.png",

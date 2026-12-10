@@ -73,9 +73,9 @@ Order ID extraction was removed in v0.7: it wasn't useful enough.
 **KSA receiver address (separate part, v0.10)**
 - For KSA orders where the receiver's address is only a national address code (4 letters + 4 numbers, like `EDPC4520`).
 - Open the order in Quiqdash and click the Quiqi icon. The **KSA receiver address** box shows the receiver's name, city and code.
-- Click **Search** and wait a few seconds. Quiqi opens a normal Google search for the code in a tab behind yours, reads the full address, closes the tab and shows the address.
+- Click **Search** and wait a few seconds. Quiqi asks Google for the results page of the code (no tab or window opens), reads the full address and shows it.
 - Click **Copy address** and paste it into the order yourself. The box says where the address came from (Google's map card or a website such as Yandex Maps). Check it matches before pasting.
-- If Google asks you to prove you're not a robot, its tab comes forward: do the check, then click Search again.
+- If Google asks you to prove you're not a robot, the box links to the search: open it, do the check, then click Search again.
 - If Google has no address for the code, the box says so and links to the search.
 - Free, no key needed. It lives in its own files and doesn't touch the client lookup.
 
@@ -96,7 +96,7 @@ Order ID extraction was removed in v0.7: it wasn't useful enough.
 | `core.js` | Client matching and inbound email reading |
 | `qd-hook.js`, `qd-content.js` | The panel on Quiqdash order pages |
 | `background.js` | "Open as client": gets the impersonation link and opens the private window |
-| `ksa-popup.js`, `ksa-background.js` | KSA receiver address box and its Google lookup (separate from the rest) |
+| `ksa-popup.js` | KSA receiver address box and its Google lookup (separate from the rest) |
 | `render.js` | Shared look of the results |
 | `am-list.js` | Account manager for each fulfilment client (511 accounts, 9 Dec 2026) |
 | `warehouses.js` | Warehouse POC list (partner, address, calls, emails, notes) |

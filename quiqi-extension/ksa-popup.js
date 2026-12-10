@@ -1,6 +1,7 @@
 // Quiqi KSA address lookup (popup part). Kept apart from the rest of Quiqi.
 // On a Quiqdash order page it reads the RECEIVER's national address code (e.g. EDPC4520),
 // shows it with a Search button, and shows the full address Google gives for it, ready to copy.
+// The search is a plain request for Google's results page: no tab or window opens.
 (function () {
   const QD_ORDER = /^https:\/\/business-ae-beta\.quiqup\.com\/order\/\d+/;
   const box = document.getElementById("ksa");
@@ -68,9 +69,72 @@
   async function search(rcv) {
     render(rcv, null, true);
     let result;
-    try { result = await chrome.runtime.sendMessage({ type: "ksa-lookup", code: rcv.code }); }
-    catch (e) { result = { ok: false, error: "Quiqi couldn't search (" + (e.message || e) + "). Reload Quiqi and try again." }; }
-    render(rcv, result || { ok: false, error: "No answer from Quiqi." }, false);
+    try { result = await lookup(rcv.code); }
+    catch (e) { result = { ok: false, error: "Quiqi couldn't search (" + (e.message || e) + ").", searchUrl: googleUrl(rcv.code) }; }
+    await chrome.storage.session.set({ ["ksa:" + rcv.code]: result });
+    render(rcv, result, false);
+  }
+
+  const googleUrl = (code) => "https://www.google.com/search?hl=en&q=" + encodeURIComponent(code);
+
+  // Gets Google's results page for the code without opening any tab, and reads the address
+  // from it. One request per click on Search.
+  async function lookup(code) {
+    const url = googleUrl(code);
+    const res = await fetch(url, { credentials: "include" });
+    if (/\/sorry\//.test(res.url) || res.status === 429) {
+      return { ok: false, error: "Google wants to check you're not a robot. Open the search, do the check, then click Search again.", searchUrl: url };
+    }
+    if (!res.ok) return { ok: false, error: "Google answered with an error (" + res.status + ").", searchUrl: url };
+    const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+    const found = readAddress(toLines(doc), code);
+    if (found) return { ok: true, code, address: found.address, source: found.source };
+    return { ok: false, error: "Google didn't show an address for " + code + ".", searchUrl: url };
+  }
+
+  // The page's text, one line per block (the parsed page isn't drawn, so there's no innerText).
+  function toLines(doc) {
+    const BLOCK = /^(DIV|P|H1|H2|H3|H4|LI|UL|OL|TR|TD|TABLE|SECTION|HEADER|FOOTER|BR|CITE)$/;
+    const out = []; let cur = "";
+    const walk = (n) => {
+      if (n.nodeType === 3) { cur += n.nodeValue; return; }
+      if (n.nodeType !== 1 || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|SVG|IMG)$/i.test(n.tagName)) return;
+      const b = BLOCK.test(n.tagName);
+      if (b) { out.push(cur); cur = ""; }
+      for (const c of n.childNodes) walk(c);
+      if (b) { out.push(cur); cur = ""; }
+    };
+    if (doc.body) walk(doc.body);
+    out.push(cur);
+    return out.map((s) => s.replace(/\s+/g, " ").trim()).filter(Boolean);
+  }
+
+  function readAddress(lines, code) {
+    const C = code.toUpperCase();
+    const clean = (s) => s.replace(/\s*Read more\s*$/i, "").replace(/\s+/g, " ").replace(/[.\s]+$/, "").trim();
+    // 1. Google's own map card: "Map results" / street line / line with the code.
+    const mi = lines.findIndex((l) => /^Map results$/i.test(l));
+    if (mi >= 0) {
+      for (let k = mi + 1; k < Math.min(mi + 7, lines.length); k++) {
+        if (!lines[k].toUpperCase().includes(C)) continue;
+        const prev = lines[k - 1];
+        const usePrev = k - 1 > mi && !lines[k].includes(prev) && !/^(Directions|Share|Website)$/i.test(prev);
+        return { address: clean(usePrev ? prev + ", " + lines[k] : lines[k]), source: "Google map card" };
+      }
+    }
+    // 2. First web result whose text has the code and a 5-digit postal code.
+    for (let k = 0; k < lines.length; k++) {
+      const l = lines[k];
+      if (!l.toUpperCase().includes(C) || !/\b\d{5}\b/.test(l)) continue;
+      const sentence = l.split(/(?<=\.)\s+/).find((s) => s.toUpperCase().includes(C)) || l;
+      let site = "";
+      for (let b = k - 1; b >= Math.max(0, k - 4); b--) {
+        const m = lines[b].match(/https?:\/\/([^\s›/]+)/);
+        if (m) { site = m[1].replace(/^www\./, ""); break; }
+      }
+      return { address: clean(sentence.replace(/^[A-Z][a-z]{2} \d{1,2}, \d{4}\s*[—-]\s*/, "")), source: site ? "web result from " + site : "Google results" };
+    }
+    return null;
   }
 
   (async () => {
