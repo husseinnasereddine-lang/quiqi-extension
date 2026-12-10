@@ -112,14 +112,20 @@
   function readAddress(lines, code) {
     const C = code.toUpperCase();
     const clean = (s) => s.replace(/\s*Read more\s*$/i, "").replace(/\s+/g, " ").replace(/[.\s]+$/, "").trim();
-    // 1. Google's own map card: "Map results" / street line / line with the code.
+    // 1. Google's own map card: "Map results", a title line (a street, or just the code), then the
+    //    address line with the postal code. The code may be in either line.
     const mi = lines.findIndex((l) => /^Map results$/i.test(l));
     if (mi >= 0) {
-      for (let k = mi + 1; k < Math.min(mi + 7, lines.length); k++) {
-        if (!lines[k].toUpperCase().includes(C)) continue;
+      const end = Math.min(mi + 7, lines.length);
+      let k = -1;
+      for (let i = mi + 1; i < end && k < 0; i++) if (/\b\d{5}\b/.test(lines[i])) k = i;
+      for (let i = mi + 1; i < end && k < 0; i++) if (lines[i].toUpperCase().includes(C) && lines[i].toUpperCase() !== C) k = i;
+      if (k > 0) {
         const prev = lines[k - 1];
-        const usePrev = k - 1 > mi && !lines[k].includes(prev) && !/^(Directions|Share|Website)$/i.test(prev);
-        return { address: clean(usePrev ? prev + ", " + lines[k] : lines[k]), source: "Google map card" };
+        const usePrev = k - 1 > mi && prev.toUpperCase() !== C && !lines[k].includes(prev) && !/^(Directions|Share|Website)$/i.test(prev);
+        let address = clean(usePrev ? prev + ", " + lines[k] : lines[k]);
+        if (!address.toUpperCase().includes(C)) address = code + ", " + address;
+        return { address, source: "Google map card" };
       }
     }
     // 2. First web result whose text has the code and a 5-digit postal code.
