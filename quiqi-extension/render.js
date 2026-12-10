@@ -192,6 +192,10 @@ const QQRender = (() => {
     if (inbound && inbound.client && !all.some((h) => h.client.id === inbound.client.id)) {
       all = [{ client: inbound.client, via: "asn", matchedOn: "the ASN ID" }, ...all];
     }
+    // Any other ASN in the ticket (e.g. "Inbound Completed" emails sent by Quiqup, with no client email).
+    for (const a of QQ.findAsnClients(text)) {
+      if (!all.some((h) => h.client.id === a.client.id)) all = [{ client: a.client, via: "asn", matchedOn: "ASN " + a.asn }, ...all];
+    }
     // If an exact email matched, show those clients; list domain-only matches as a one-line hint.
     const exact = all.filter((h) => h.via === "email" || h.via === "asn");
     const clients = exact.length ? exact : all;

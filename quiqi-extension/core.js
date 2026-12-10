@@ -130,9 +130,21 @@ const QQ = (() => {
     };
   }
 
+  // Any ASN in the text (e.g. "Inbound Completed" emails, which have no client email).
+  // An ASN starts with the client's Salesforce Account ID: 001P400000bpEDTIA2-261207-001.
+  // Returns [{client, asn}], one per client.
+  function findAsnClients(text) {
+    const out = new Map();
+    for (const m of text.matchAll(/\b(001[A-Za-z0-9]{12}(?:[A-Za-z0-9]{3})?)-\d{6}-\d{3}\b/g)) {
+      const c = findClientBySalesforceId(m[1]);
+      if (c && !out.has(c.id)) out.set(c.id, { client: c, asn: m[0] });
+    }
+    return [...out.values()];
+  }
+
   function salesforceUrl(id) {
     return "https://quiqup.lightning.force.com/lightning/r/Account/" + id + "/view";
   }
 
-  return { findEmails, matchClients, parseInbound, salesforceUrl };
+  return { findEmails, matchClients, parseInbound, findAsnClients, salesforceUrl };
 })();

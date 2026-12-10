@@ -10,7 +10,13 @@
   function ticketText() {
     // Prefer the main content area, so the ticket list on the left is not scanned.
     const main = document.querySelector("main, [role='main'], .ticket-details, #ticket-details");
-    return ((main || document.body).innerText || "") + "\n" + contactInfoText();
+    // Leave out the right-hand widgets (e.g. "Recent timeline"): they list the requester's other
+    // tickets, whose ASNs and subjects would point at the wrong client.
+    let t = (main || document.body).innerText || "";
+    (main || document.body).querySelectorAll("#widget-sidebar-content, #timeline-activities").forEach((el) => {
+      const s = el.innerText; if (s && t.includes(s)) t = t.split(s).join("\n");
+    });
+    return t + "\n" + contactInfoText();
   }
 
   // Freshdesk's "Contact info" box (with the requester's email) is a sealed-off web component

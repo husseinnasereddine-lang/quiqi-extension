@@ -47,7 +47,12 @@ function grabPageText() {
     root.querySelectorAll("*").forEach((el) => { if (el.shadowRoot) grab(el.shadowRoot); });
   };
   document.querySelectorAll("*").forEach((el) => { if (el.shadowRoot && /contact/i.test(el.tagName) && el.id !== "quiqi-host") grab(el.shadowRoot); });
-  return { sel: false, text: ((main || document.body || {}).innerText || "") + "\n" + out.join(" ") };
+  // Leave out the right-hand widgets ("Recent timeline" lists other tickets and their ASNs).
+  let t = (main || document.body || {}).innerText || "";
+  if (main || document.body) (main || document.body).querySelectorAll("#widget-sidebar-content, #timeline-activities").forEach((el) => {
+    const s = el.innerText; if (s && t.includes(s)) t = t.split(s).join("\n");
+  });
+  return { sel: false, text: t + "\n" + out.join(" ") };
 }
 
 async function readCurrentTab() {

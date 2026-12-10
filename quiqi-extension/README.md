@@ -27,6 +27,8 @@ To update after a change: go to `chrome://extensions` and click the reload icon 
 - Finds every email address in the ticket text and skips Quiqup and Freshdesk addresses.
 - An exact email match beats a domain match. Gmail, Hotmail and similar domains never match by domain.
 - If an exact match exists, other clients on the same domain are listed underneath as a one-line hint.
+- An ASN anywhere in the ticket (like `001P400000bpEDTIA2-261207-001`) also identifies the client, because it starts with the client's Salesforce Account ID. This covers emails Quiqup sends itself, such as "Inbound Completed", which have no client email.
+- Also reads the requester's email from Freshdesk's **Contact info** box, and skips the right-hand widgets such as **Recent timeline**, which list the requester's other tickets.
 
 **Quiqdash login**
 - The client's main email from the Salesforce account (the Email field). It's the Quiqdash login email for nearly every client. **Copy** copies it.
