@@ -70,22 +70,33 @@ Order ID extraction was removed in v0.7: it wasn't useful enough.
 - It uses the client's warehouse in Salesforce. If Salesforce has none, it uses the warehouse from an inbound email.
 - Source: the "Partner Facility POCs" sheet, saved in `warehouses.js`. Edit that file when a POC changes.
 
+**KSA receiver address (separate part, v0.10)**
+- For KSA orders where the receiver's address is only a national address code (4 letters + 4 numbers, like `EDPC4520`).
+- Open the order in Quiqdash and click the Quiqi icon. The **KSA receiver address** box shows the receiver's name, city and code.
+- Click **Search** and wait a few seconds. Quiqi opens a normal Google search for the code in a tab behind yours, reads the full address, closes the tab and shows the address.
+- Click **Copy address** and paste it into the order yourself. The box says where the address came from (Google's map card or a website such as Yandex Maps). Check it matches before pasting.
+- If Google asks you to prove you're not a robot, its tab comes forward: do the check, then click Search again.
+- If Google has no address for the code, the box says so and links to the search.
+- Free, no key needed. It lives in its own files and doesn't touch the client lookup.
+
 ## Limits of this demo
 
 - **The client list is a snapshot** from Metabase ("FF Salesforce accounts"), taken 7 Dec 2026: 442 UAE fulfilment accounts (Live, Onboarding and Churned). It won't know about clients added after that date.
 - **It reads whatever text is on the page.** If Freshdesk shows other tickets or contacts on the same screen, it can pick up their emails too. Use **Scan selection** (select the email text, then click the button) to check just that part.
-- KSA clients are not included.
+- KSA clients are not included (the KSA address box only reads the order's receiver).
+- The KSA address comes from public Google results, so some codes won't be found and a web result can be wrong: always check it.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `manifest.json` | Extension settings (runs on `*.freshdesk.com`) |
+| `manifest.json` | Extension settings (runs on `*.freshdesk.com`; reads Google results only for the KSA address search) |
 | `content.js` | The panel on Freshdesk pages |
 | `popup.html`, `popup.js` | The paste-and-check window |
 | `core.js` | Client matching and inbound email reading |
 | `qd-hook.js`, `qd-content.js` | The panel on Quiqdash order pages |
 | `background.js` | "Open as client": gets the impersonation link and opens the private window |
+| `ksa-popup.js`, `ksa-background.js` | KSA receiver address box and its Google lookup (separate from the rest) |
 | `render.js` | Shared look of the results |
 | `am-list.js` | Account manager for each fulfilment client (511 accounts, 9 Dec 2026) |
 | `warehouses.js` | Warehouse POC list (partner, address, calls, emails, notes) |

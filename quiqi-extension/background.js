@@ -5,6 +5,8 @@
 // normal Quiqdash session keeps working. Closing the private window ends the client session.
 // No passwords or keys are stored here: it only works if the agent can impersonate already.
 
+importScripts("ksa-background.js"); // KSA address lookup, kept separate
+
 const QD = "https://business-ae-beta.quiqup.com";
 const TOKEN_PATH = "/api/generate-actor-token";
 
