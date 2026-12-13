@@ -26,19 +26,96 @@
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  // Runs inside the Quiqdash order page: the Receiver Info section only.
+  // Runs inside the Quiqdash order page and reads the receiver only. Works on the normal order page
+  // (Receiver Info), on /ops (Receiver), and while Edit or Admin edit is open (reads the form's fields).
   async function readReceiver() {
-    for (let k = 0; k < 30 && !document.body.innerText.includes("Receiver Info"); k++) await new Promise((r) => setTimeout(r, 300));
-    const t = document.body.innerText;
-    const i = t.indexOf("Receiver Info");
-    if (i < 0) return null;
-    const j = t.indexOf("Order Info", i);
-    const sec = t.slice(i, j > i ? j : i + 3000);
+    const inp = (n) => { const e = document.querySelector('input[name="destination.' + n + '"]'); return e ? e.value.trim() : ""; };
+    const tidy = (v) => v.toUpperCase().replace(/\s/g, "");
+    const isCode = (v) => /^[A-Z]{4}\d{4}$/.test(v);
+    let sec = "";
+    for (let k = 0; k < 30; k++) {
+      const form = tidy(inp("address.ksa_national_address"));
+      if (isCode(form)) return { code: form, name: inp("contact_name"), country: inp("address.country"), city: inp("address.city") || inp("address.town") };
+      const t = document.body.innerText;
+      let i = t.indexOf("Receiver Info"), j = i >= 0 ? t.indexOf("Order Info", i) : -1;
+      if (i < 0) { i = t.search(/\nReceiver\n/); j = i >= 0 ? t.indexOf("\nParcel\n", i) : -1; }
+      if (i >= 0) { sec = t.slice(i, j > i ? j : i + 3000); break; }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    if (!sec) return null;
     const val = (label) => ((sec.match(new RegExp("\\n" + label + "\\s*\\n\\s*([^\\n]*)", "i")) || [])[1] || "").trim();
-    const fromField = val("NATIONAL ADDRESS").toUpperCase().replace(/\s/g, "");
-    let code = /^[A-Z]{4}\d{4}$/.test(fromField) ? fromField : "";
+    const fromField = tidy(val("NATIONAL ADDRESS"));
+    let code = isCode(fromField) ? fromField : "";
     if (!code && /saudi|^K?SA$/i.test(val("COUNTRY"))) { const m = sec.toUpperCase().match(/\b[A-Z]{4}\s?\d{4}\b/); if (m) code = m[0].replace(/\s/g, ""); }
     return { code, name: val("NAME"), country: val("COUNTRY"), city: val("CITY") };
+  }
+
+  // Runs inside the Quiqdash order page (Chrome's "MAIN" world, so it can use Quiqdash's sign-in).
+  // Replaces the RECEIVER's Address 1 with the new address, without opening any form: it sends the
+  // same request Quiqdash's Admin edit sends when you save the receiver address
+  // (PUT {platform API}/quiqdash/orders/waypoints/{order}). Whatever was in Address 1 is replaced, not
+  // added to. Address 2, apartment, town, country and map pin are sent back exactly as they are now.
+  // Everything it needs is inside this function, because Chrome runs it in the page on its own.
+  async function saveAddress1(address, orderId) {
+    const newAddress = String(address || "").trim();
+    if (!newAddress) return { ok: false, error: "There's no address to save." };
+
+    // Quiqdash greys out the receiver's Edit (e.g. In Transit orders): respect that.
+    const editBtn = [...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") || b.innerText || "").trim() === "Edit receiver");
+    if (editBtn && (editBtn.disabled || editBtn.getAttribute("aria-disabled") === "true")) {
+      return { ok: false, error: "Quiqdash doesn't allow editing this order's receiver right now (Edit is greyed out). Nothing was changed." };
+    }
+    const badge = (document.body.innerText.match(/Order - \d+\s*\n\s*([^\n]+)/) || [])[1] || "";
+    if (/^(in transit|out for delivery|delivered|delivery complete|cancell?ed|returned|return)/i.test(badge.trim())) {
+      return { ok: false, error: "This order is " + badge.trim() + ", so Quiqdash doesn't allow editing it. Nothing was changed." };
+    }
+
+    // The receiver as Quiqdash loaded it (kept by qd-hook.js when the page loaded).
+    const saved = (window.__quiqiOrders || {})[orderId];
+    const dest = saved && saved.destination;
+    if (!dest) return { ok: false, error: "Quiqi hasn't read this order's receiver yet. Reload the order page and try again. Nothing was changed." };
+    const a = dest.address || {};
+    const pick = (k) => (a[k] !== undefined && a[k] !== null && a[k] !== "" ? a[k] : dest[k]);
+    const c = pick("coordinates") || {};
+    const lat = Number(c.latitude ?? c.lat), lng = Number(c.longitude ?? c.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { ok: false, error: "This order has no map pin, so Quiqi won't save from here. Nothing was changed." };
+    const old = String(pick("address1") || "");
+    if (old.trim() === newAddress) return { ok: false, old, error: "Address 1 already has this address. Nothing was changed." };
+
+    const base = (globalThis.import_meta_env || {}).VITE_PLATFORM_BASE_URL;
+    if (!base) return { ok: false, error: "Couldn't find Quiqdash's API address on this page. Nothing was changed." };
+    let token = null;
+    try { token = window.Clerk && window.Clerk.session && (await window.Clerk.session.getToken({ template: "default" })); } catch (e) { /* handled below */ }
+    if (!token) return { ok: false, error: "You don't seem to be signed in to Quiqdash. Sign in again and retry. Nothing was changed." };
+
+    const body = {
+      address1: newAddress,
+      address2: String(pick("address2") || ""),
+      apartment_number: String(pick("apartmentNumber") || ""),
+      town: String(pick("town") || pick("city") || ""),
+      country: String(pick("country") || dest.addressCountry || ""),
+      coordinates: { lat, lng },
+      pin_check_type: "oms_update",
+      waypoint_type: "destination",
+    };
+    let res;
+    try {
+      res = await fetch(base.replace(/\/$/, "") + "/quiqdash/orders/waypoints/" + encodeURIComponent(orderId), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify(body),
+      });
+    } catch (e) {
+      return { ok: false, old, error: "Couldn't reach Quiqdash (" + (e.message || e) + "). Reload the order to check whether it changed." };
+    }
+    if (!res.ok) {
+      let why = "";
+      try { const j = await res.clone().json(); why = j.message || j.error || (j.errors && JSON.stringify(j.errors)) || ""; } catch (e) { why = (await res.text().catch(() => "")).slice(0, 200); }
+      return { ok: false, old, error: "Quiqdash refused the change (" + res.status + ")" + (why ? ": " + why : "") + ". Nothing was changed." };
+    }
+    // Keep Quiqi's copy in step, so a second save sends the new value as the old one.
+    if (dest.address && typeof dest.address === "object") dest.address.address1 = newAddress; else dest.address1 = newAddress;
+    return { ok: true, old };
   }
 
   function render(rcv, result, busy) {
@@ -49,8 +126,9 @@
     if (busy) h += `<div class="note">Looking it up on Google, this takes a few seconds…</div>`;
     if (result && result.ok) {
       h += `<div class="addr" id="ksaAddr">${esc(result.address)}</div>
-            <div class="row"><button id="ksaCopy">Copy address</button></div>
-            <div class="note">From ${esc(result.source)}. Check it matches the order before pasting.</div>`;
+            <div class="row"><button id="ksaPaste">Save to Address 1</button></div>
+            <div id="ksaPasteMsg"></div>
+            <div class="note">From ${esc(result.source)}. Check it matches the order first: one click replaces the order's receiver Address 1 in Quiqdash.</div>`;
     } else if (result) {
       h += `<div class="err">${esc(result.error || "Something went wrong.")}</div>`;
       if (result.searchUrl) h += `<div class="note"><a href="${esc(result.searchUrl)}" target="_blank">Open the Google search</a> to look yourself.</div>`;
@@ -58,11 +136,28 @@
     box.innerHTML = h + `</div>`;
     const go = document.getElementById("ksaGo");
     if (go) go.onclick = () => search(rcv);
-    const cp = document.getElementById("ksaCopy");
-    if (cp) cp.onclick = async () => {
-      try { await navigator.clipboard.writeText(result.address); cp.textContent = "Copied ✓"; }
-      catch (e) { cp.textContent = "Select the text and copy"; }
-      setTimeout(() => { cp.textContent = "Copy address"; }, 1500);
+    const ps = document.getElementById("ksaPaste");
+    // One click saves.
+    if (ps) ps.onclick = async () => {
+      const msg = document.getElementById("ksaPasteMsg");
+      ps.disabled = true; ps.textContent = "Saving…";
+      msg.innerHTML = "";
+      let out, tab;
+      try {
+        [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        const orderId = ((tab.url || "").match(/\/order\/(\d+)/) || [])[1];
+        if (!orderId) throw new Error("this isn't a Quiqdash order page");
+        const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: saveAddress1, args: [result.address, orderId] });
+        out = r && r.result;
+      } catch (e) { out = { ok: false, error: "Quiqi couldn't reach the page (" + (e.message || e) + "). Nothing was changed." }; }
+      if (out && out.ok) {
+        ps.textContent = "Saved ✓";
+        msg.innerHTML = `<div class="note">Address 1 was "${esc(out.old || "empty")}". The order page reloads to show the new address.</div>`;
+        setTimeout(() => chrome.tabs.reload(tab.id), 1200);
+      } else {
+        ps.disabled = false; ps.textContent = "Save to Address 1";
+        msg.innerHTML = `<div class="err">${esc((out && out.error) || "Something went wrong. Check the order before trying again.")}</div>`;
+      }
     };
   }
 

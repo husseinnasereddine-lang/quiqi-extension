@@ -51,7 +51,7 @@ To update after a change: go to `chrome://extensions` and click the reload icon 
 - Open any order in Quiqdash (`business-ae-beta.quiqup.com/order/<id>`) and the Quiqi panel shows the order's client: name, who placed the order, their Quiqdash login email (with **Copy** and **Open as client**), and for fulfilment clients also the warehouse, WH POC, AM and BDM.
 - Works for every client, not only fulfilment: it reads the client from the order itself.
 - The email comes from the order's data: the Quiqdash user who placed the order. If a Quiqup staff member placed it, Quiqi uses the account's main email instead (fulfilment clients only).
-- How it reads it: Quiqdash loads the order's details in the background; Quiqi watches that one answer (`qd-hook.js`) and takes four fields: account ID, brand name, and the name and email of the user who placed the order. It changes nothing on the page and sends nothing elsewhere.
+- How it reads it: Quiqdash loads the order's details in the background; Quiqi watches that one answer (`qd-hook.js`) and takes four fields: account ID, brand name, and the name and email of the user who placed the order. It changes nothing on the page and sends nothing elsewhere. It also keeps the receiver's current address from that answer, used only when you click the KSA box's **Save to Address 1**.
 
 **Minimise is remembered (v0.9.3)**
 - Click **–** to shrink the panel to a small purple square. It stays small on every ticket and order, in every tab, until you click the square to open it again.
@@ -74,7 +74,12 @@ Order ID extraction was removed in v0.7: it wasn't useful enough.
 - For KSA orders where the receiver's address is only a national address code (4 letters + 4 numbers, like `EDPC4520`).
 - Open the order in Quiqdash and click the Quiqi icon. The **KSA receiver address** box shows the receiver's name, city and code.
 - Click **Search** and wait a few seconds. Quiqi asks Google for the results page of the code (no tab or window opens), reads the full address and shows it.
-- Click **Copy address** and paste it into the order yourself. The box says where the address came from (Google's map card or a website such as Yandex Maps). Check it matches before pasting.
+- The box says where the address came from (Google's map card or a website such as Yandex Maps). Check it matches the order.
+- **Save to Address 1** (v0.11): the only button under the address. One click saves; there's no confirm step, so check the address first. No form opens. Quiqi sends the same request Quiqdash's Admin edit sends when you save the receiver address, with your own Quiqdash sign-in. Whatever was in the receiver's Address 1 is **replaced** by the new address; Address 2, apartment, town, country and map pin are sent back unchanged. The popup says what Address 1 was before, then the order page reloads to show the new one. Works on the normal order link and on `/ops`.
+- Quiqi refuses, and changes nothing, when the receiver's Edit is greyed out on `/ops` or the order is In Transit, Out for delivery, Delivered, Cancelled or Returned. If Quiqdash refuses the change, the popup shows its answer.
+- After reloading Quiqi, reload the order page once: Quiqi reads the receiver's current address as the page loads.
+- There's no Copy button any more; the address text can still be selected and copied by hand.
+- The box now also works on `/ops` pages and while an edit form is open.
 - If Google asks you to prove you're not a robot, the box links to the search: open it, do the check, then click Search again.
 - If Google has no address for the code, the box says so and links to the search.
 - Free, no key needed. It lives in its own files and doesn't touch the client lookup.
