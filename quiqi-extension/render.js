@@ -57,6 +57,15 @@ const QQRender = (() => {
     .qq .act.imp { padding: 4px 10px; font-size: 11.5px; background: #5b2bb5; color: #fff; }
     .qq .act.imp[disabled] { background: #cfc4e6; cursor: wait; }
     .qq .imp-msg { display: block; margin-top: 3px; }
+    .qq details.cc { margin-top: 8px; border-top: 1px dashed #ece6f8; padding-top: 6px; }
+    .qq details.cc summary { cursor: pointer; color: #5b2bb5; font-weight: 600; font-size: 12px; list-style: none; }
+    .qq details.cc summary::-webkit-details-marker { display: none; }
+    .qq details.cc summary::before { content: "▸ "; }
+    .qq details.cc[open] summary::before { content: "▾ "; }
+    .qq details.cc .grp { font-size: 10.5px; color: #8a7fa8; text-transform: uppercase; letter-spacing: .05em; margin: 7px 0 3px; display: flex; justify-content: space-between; align-items: center; }
+    .qq details.cc .grp .mini-copy { text-transform: none; letter-spacing: 0; }
+    .qq details.cc .em { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; word-break: break-all; }
+    .qq details.cc .tag-s { font-size: 10px; color: #8a7fa8; white-space: nowrap; }
   `;
 
   // The floating panel (Freshdesk tickets and Quiqdash orders).
@@ -122,8 +131,34 @@ const QQRender = (() => {
         ${amRow(c.id)}
         <div class="row"><span class="lbl">BDM</span><span class="val">${c.o === "Team" ? "None (self-signup)" : esc(c.o || "Not recorded")}</span></div>
         ${c.pl ? `<div class="row"><span class="lbl">Platform</span><span class="val">${esc(c.pl)}</span></div>` : ""}
+        ${ccDropdown(c, c.wc || inboundCode)}
         <div class="via">Matched on ${matchedLabel(hit)}<b>${esc(hit.matchedOn)}</b> · <a href="${QQ.salesforceUrl(c.id)}" target="_blank" rel="noopener">Open in Salesforce ↗</a></div>
       </div>`;
+  }
+
+  // "Who to CC": hidden until clicked, so the card stays short.
+  // Client: the Quiqdash login and the ops contacts from Salesforce. Warehouse: the emails from
+  // the Partner Facility POCs sheet (warehouses.js). Each email has Copy; "Copy all" copies them
+  // separated by "; ", ready for the CC box.
+  function ccDropdown(c, whCode) {
+    const seen = new Set();
+    const client = [];
+    const add = (list, e, tag) => { const k = String(e || "").trim().toLowerCase(); if (k && !seen.has(k)) { seen.add(k); list.push({ e: String(e).trim(), tag }); } };
+    c.m.forEach((e) => add(client, e, "Quiqdash login"));
+    c.p.forEach((e) => add(client, e, "ops contact"));
+    const w = whCode && QQ_WAREHOUSES.byCode[whCode];
+    const wh = [];
+    if (w) (w.emails || []).forEach((x) => add(wh, x.e, ""));
+    if (!client.length && !wh.length) return "";
+    const group = (title, list) => list.length ? `
+      <div class="grp"><span>${esc(title)}</span><span class="mini-copy" data-copy="${esc(list.map((x) => x.e).join("; "))}" title="Copy all, separated by ; for the CC box">Copy all</span></div>
+      ${list.map((x) => `<div class="em"><span>${esc(x.e)}${x.tag ? ` <span class="tag-s">${esc(x.tag)}</span>` : ""}</span><span class="mini-copy" data-copy="${esc(x.e)}">Copy</span></div>`).join("")}` : "";
+    return `
+      <details class="cc">
+        <summary>Who to CC (${client.length + wh.length})</summary>
+        ${group("Client", client)}
+        ${w ? group("Warehouse · " + w.partner, wh) : ""}
+      </details>`;
   }
 
   const impButton = (email) => `<div class="row"><span class="lbl"></span><span class="val"><button class="act imp" data-imp="${esc(email)}" title="Log in as this client in a private window. Your own Quiqdash login stays as it is.">Open as client ↗</button> <span class="imp-msg muted-inline"></span></span></div>`;
@@ -146,7 +181,8 @@ const QQRender = (() => {
         ${c ? `<div class="row"><span class="lbl">Warehouse</span><span class="val ${c.wc ? "" : "warn"}">${esc(c.w)}</span></div>
         ${warehousePoc(c.wc)}
         ${amRow(c.id)}
-        <div class="row"><span class="lbl">BDM</span><span class="val">${c.o === "Team" ? "None (self-signup)" : esc(c.o || "Not recorded")}</span></div>` : ""}
+        <div class="row"><span class="lbl">BDM</span><span class="val">${c.o === "Team" ? "None (self-signup)" : esc(c.o || "Not recorded")}</span></div>
+        ${ccDropdown(c, c.wc)}` : ""}
         ${o.businessPartnerID ? `<div class="via">From Quiqdash order <b>${esc(o.id)}</b> · <a href="${QQ.salesforceUrl(o.businessPartnerID)}" target="_blank" rel="noopener">Open in Salesforce ↗</a></div>` : ""}
       </div>`;
     return { client: c, markup: `<div class="qq"><h3>Client of this order</h3>${card}</div>` };
@@ -161,7 +197,7 @@ const QQRender = (() => {
 
   function inboundCard(ib) {
     const cell = (k, v, wide) => `<div class="${wide ? "wide" : ""}"><span class="k">${k}</span><span class="v">${esc(v || "–")}</span></div>`;
-    const whNote = ib.client && ib.client.wc === "" && ib.warehouse ? `<div class="muted">Salesforce has no warehouse for this client. The email says ${esc(ib.warehouseInEmail)}.</div>` : "";
+    const whNote = ib.client && ib.client.wc === "" && ib.warehouse ? `<div class="muted">Salesforce has no warehouse for this client. The email says ${esc(ib.warehouseInEmail || ib.warehouse)}.</div>` : "";
     return `
       <div class="card inbound">
         <div class="name">📦 Inbound booking <span class="pill tag">${esc(ib.warehouse || "Warehouse unknown")}</span></div>

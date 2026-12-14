@@ -49,6 +49,18 @@
     render();
   }
 
+  // Packing list card (packing.js): boxes and pallets from the ticket's attached sheets.
+  // It reads the files once per ticket, then re-draws the panel when they're read.
+  function packingMarkup() {
+    const id = (location.pathname.match(/tickets\/(\d+)/) || [])[1];
+    if (!id || typeof QQPacking === "undefined") return "";
+    try {
+      return `<div class="qq">${QQPacking.card(id, lastText, () => { if (host) render(); })}</div>`;
+    } catch (e) {
+      return `<div class="qq"><div class="warn">Packing list: ${QQRender.esc(e.message || e)}</div></div>`;
+    }
+  }
+
   function render(result) {
     const wrap = shadow.getElementById("wrap");
     const res = result || QQRender.html(lastText);
@@ -58,6 +70,14 @@
       wrap.firstElementChild.onclick = () => { collapsed = false; QQRender.saveCollapsed(false); render(); };
       return;
     }
+    // Keep the "Who to CC" dropdowns that are open (and the scroll position) when the panel redraws.
+    const openCc = [...shadow.querySelectorAll("details.cc")].map((d) => d.open);
+    const oldBody = shadow.querySelector(".body");
+    const scroll = oldBody ? oldBody.scrollTop : 0;
+    setTimeout(() => {
+      shadow.querySelectorAll("details.cc").forEach((d, i) => { if (openCc[i]) d.open = true; });
+      const b = shadow.querySelector(".body"); if (b) b.scrollTop = scroll;
+    }, 0);
     const mood = res.clients.length ? "•ᴗ•" : "•_•";
     const sub = res.clients.length ? `Found ${res.clients.length === 1 ? "the client" : res.clients.length + " possible clients"}` : "Who's this? Not a known client";
     wrap.innerHTML = `
@@ -70,10 +90,11 @@
             <button class="btn" id="min" title="Minimise">–</button>
           </div>
         </div>
-        <div class="body">${res.markup}</div>
+        <div class="body">${res.markup}${packingMarkup()}</div>
         <div class="foot">Demo · client data snapshot ${QQ_DATA.snapshot} · UAE fulfilment only</div>
       </div>`;
     QQRender.wireCopy(shadow);
+    if (typeof QQDraft !== "undefined") QQDraft.wire(shadow);
     shadow.getElementById("min").onclick = (e) => { e.stopPropagation(); collapsed = true; QQRender.saveCollapsed(true); render(res); };
     shadow.getElementById("sel").onclick = (e) => {
       e.stopPropagation();

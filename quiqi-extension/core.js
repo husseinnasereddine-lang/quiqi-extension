@@ -84,8 +84,12 @@ const QQ = (() => {
       (text.match(/Inbound Booked with\s+(.+?)\s+-\s+/i) || [])[1] || "";
 
     const flat = text.replace(/\s+/g, " ");
-    const whText = (flat.match(/Inbound\s+\S+\s+at\s+(.+?)\s*:\s*\d{4}-\d{2}-\d{2}/i) || [])[1] || "";
-    const whHit = WAREHOUSE_NAMES.find(([re]) => re.test(whText));
+    // "Inbound <ASN> at Emirates Logistics: 2026-…". Only after an ASN, and a short name without ":",
+    // so "inbound scheduled at your facility below: ASN ID: …" isn't taken as the warehouse.
+    // Freshdesk's page often hides that first line: then use the subject's code, e.g. "[EL_DXB]".
+    const whText = (flat.match(/Inbound\s+[A-Za-z0-9]{15,18}-\d{6}-\d{3}\s+at\s+([^:]{2,40}?)\s*:\s*\d{4}-\d{2}-\d{2}/i) || [])[1] || "";
+    const whTag = (flat.match(/\[(EL_DXB|DIP1|FSL1|ES1|QZ1)\]/i) || [])[1] || "";
+    const whHit = WAREHOUSE_NAMES.find(([re]) => re.test(whText)) || (whTag ? WAREHOUSE_NAMES.find(([re]) => re.test(whTag)) : null);
 
     // Scheduled window, given in UTC in the email; shown in Dubai time.
     const sched = field(text, "Scheduled\\s*Date\\s*(?:&|and)?\\s*Time");

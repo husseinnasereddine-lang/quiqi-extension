@@ -15,6 +15,137 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true; // reply comes later
 });
 
+// Packing list reader (packing.js): downloads one Freshdesk attachment. The attachment host
+// doesn't let the Freshdesk page read files, but Quiqi's access to *.freshdesk.com does.
+// Only Freshdesk addresses, at most 5 MB. Returns the file as base64.
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || msg.type !== "qq-fetch-attachment") return;
+  (async () => {
+    let u;
+    try { u = new URL(msg.url); } catch (e) { return { ok: false, error: "bad address" }; }
+    if (u.protocol !== "https:" || !/\.freshdesk\.com$/i.test(u.hostname)) return { ok: false, error: "not a Freshdesk file" };
+    const r = await fetch(u.toString(), { credentials: "include" });
+    if (!r.ok) return { ok: false, error: "Freshdesk said " + r.status };
+    const buf = new Uint8Array(await r.arrayBuffer());
+    if (buf.length > 5 * 1024 * 1024) return { ok: false, error: "file over 5 MB" };
+    let s = "";
+    for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    return { ok: true, b64: btoa(s) };
+  })().then(reply, (e) => reply({ ok: false, error: e.message || String(e) }));
+  return true;
+});
+
+// "Draft email to client" (draft-email.js): opens Reply on the same Freshdesk ticket (same thread)
+// and fills it: the client's emails in CC (the warehouse and Quiqup CCs Freshdesk adds are removed)
+// and the message above the agent's signature. To can't be changed on a Freshdesk reply: on
+// Inbound Booked tickets it stays ffsupport@quiqup.com. It never clicks Send.
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || msg.type !== "qq-draft-email") return;
+  (async () => {
+    const url = sender.tab && sender.tab.url ? new URL(sender.tab.url) : null;
+    if (!url || !/\.freshdesk\.com$/i.test(url.hostname) || !/\/tickets\/\d+/.test(url.pathname)) return { ok: false, error: "Only works on a Freshdesk ticket." };
+    const cc = (Array.isArray(msg.cc) ? msg.cc : []).map((e) => String(e).trim()).filter(Boolean);
+    const [out] = await chrome.scripting.executeScript({
+      target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] },
+      world: "MAIN",
+      func: fillFreshdeskReply,
+      args: [cc, String(msg.html || "")],
+    });
+    return (out && out.result) || { ok: false, error: "Couldn't fill the reply." };
+  })().then(reply, (e) => reply({ ok: false, error: e.message || String(e) }));
+  return true;
+});
+
+// Runs inside the Freshdesk ticket page. Fills the reply out of sight: while it works, the reply box
+// and the CC dropdown are invisible behind a "Quiqi is drafting the reply…" cover, so the agent
+// doesn't see CCs being added and removed. The finished reply then appears in one go. Does NOT send.
+async function fillFreshdeskReply(cc, html) {
+  const COVER_ID = "quiqi-drafting-cover";
+  const old = document.getElementById(COVER_ID);
+  if (old) old.remove();
+  const style = document.createElement("style");
+  style.id = COVER_ID;
+  // opacity (not visibility/display) so the fields can still be focused and filled.
+  style.textContent = `
+    .__module-tickets__ticket-details__ticket-actions__reply { position: relative !important; min-height: 120px; }
+    .__module-tickets__ticket-details__ticket-actions__reply > * { opacity: 0 !important; pointer-events: none !important; }
+    .__module-tickets__ticket-details__ticket-actions__reply::after {
+      content: "Quiqi is drafting the reply…"; position: absolute; inset: 0; z-index: 50;
+      display: flex; align-items: center; justify-content: center;
+      background: #f6f3ff; border: 1px solid #d9cffc; border-radius: 8px;
+      color: #5b3fd1; font: 600 14px/1.4 system-ui, sans-serif; }
+    #ember-basic-dropdown-wormhole { opacity: 0 !important; }`;
+  document.head.appendChild(style);
+  try {
+    return await fillReplyFields(cc, html);
+  } finally {
+    style.remove();
+  }
+
+async function fillReplyFields(cc, html) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const waitFor = async (fn, ms = 15000) => { for (let t = 0; t < ms; t += 200) { const v = fn(); if (v) return v; await sleep(200); } return null; };
+  const setVal = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); };
+  const ccIn = () => document.querySelector('input[aria-label="Cc combo box"]');
+  const trigger = () => ccIn() && ccIn().closest(".ember-power-select-trigger");
+  const chips = () => (trigger() ? [...trigger().querySelectorAll(".ember-power-select-multiple-option")] : []);
+  const problems = [];
+
+  // 1. Open Reply (unless a reply box is already open).
+  const isOpen = () => document.querySelector("[data-test-id=to-field]");
+  if (!isOpen()) {
+    const b = document.querySelector("[data-test-id=ticket-action-reply-top]");
+    if (!b) return { ok: false, error: "Couldn't find Freshdesk's Reply button on this ticket." };
+    (b.querySelector("button") || b).click();
+    if (!(await waitFor(isOpen))) return { ok: false, error: "Freshdesk's reply box didn't open in time. Try again." };
+  }
+  const editor = await waitFor(() => window.FroalaEditor && FroalaEditor.INSTANCES.length && FroalaEditor.INSTANCES[FroalaEditor.INSTANCES.length - 1]);
+  if (!editor) return { ok: false, error: "Freshdesk's reply box didn't open in time. Try again." };
+  await sleep(500);
+
+  // 2. Show the CC box if Freshdesk hid it (it hides it when empty): the "Cc" link next to To.
+  if (!ccIn()) {
+    const link = [...document.querySelectorAll("a, button, span")].find((e) => e.textContent.trim() === "Cc" && e.offsetParent);
+    if (link) link.click();
+    await waitFor(ccIn, 3000);
+  }
+  if (!ccIn()) return { ok: false, error: "Couldn't find the CC box in the reply." };
+
+  // 3. Add the client's emails first, so the CC row never empties (Freshdesk would hide it).
+  const want = cc.map((e) => e.toLowerCase());
+  for (const email of want) {
+    if (chips().some((c) => c.textContent.toLowerCase().includes(email))) continue;
+    const input = ccIn(); input.focus(); input.click();
+    setVal(input, email);
+    const opt = await waitFor(() => [...document.querySelectorAll(".ember-power-select-option")].find((o) => o.textContent.toLowerCase().includes(email)), 6000);
+    if (opt) { opt.dispatchEvent(new MouseEvent("mouseup", { bubbles: true })); await sleep(200); }
+    else { problems.push("couldn't add " + email + " to CC"); setVal(input, ""); }
+  }
+
+  // 4. Remove every other CC (the warehouse and Quiqup addresses Freshdesk put in).
+  for (let i = 0; i < 40; i++) {
+    const other = chips().find((c) => !want.some((e) => c.textContent.toLowerCase().includes(e)));
+    if (!other) break;
+    const x = other.querySelector(".ember-power-select-multiple-remove-btn");
+    if (!x) { problems.push("an old CC couldn't be removed"); break; }
+    x.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); x.dispatchEvent(new MouseEvent("mouseup", { bubbles: true })); x.click();
+    await sleep(100);
+  }
+
+  // 5. Message: replace a short greeting like "Hi Partner," and keep the signature.
+  try {
+    const first = editor.el.firstElementChild;
+    if (first && /^\s*(hi|hello|dear|good\s+\w+)\b[^\n]{0,40}$/i.test(first.innerText.trim())) first.remove();
+    editor.html.set(html + editor.html.get());
+    editor.events.trigger("contentChanged");
+  } catch (e) { problems.push("couldn't write the message (" + e.message + ")"); }
+
+  const box = document.querySelector("[data-test-id=to-field]");
+  if (box && box.scrollIntoView) box.scrollIntoView({ block: "center" });
+  return problems.length ? { ok: true, warning: problems.join("; ") } : { ok: true };
+}
+}
+
 async function openAsClient(email) {
   if (!email) return { ok: false, error: "No Quiqdash login email for this client." };
 

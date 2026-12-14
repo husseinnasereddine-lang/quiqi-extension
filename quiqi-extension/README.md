@@ -57,6 +57,28 @@ To update after a change: go to `chrome://extensions` and click the reload icon 
 - Click **–** to shrink the panel to a small purple square. It stays small on every ticket and order, in every tab, until you click the square to open it again.
 - The square shows a small number when Quiqi has found a client, so you know when it's worth opening.
 
+**Who to CC (v0.12)**
+- At the bottom of the client card (Freshdesk and Quiqdash orders), a closed **Who to CC (n)** line. Click it to open.
+- **Client:** the Quiqdash login and the ops contact emails from Salesforce. **Warehouse:** the warehouse's emails from the Partner Facility POCs sheet.
+- Each email has **Copy**; **Copy all** copies the group separated by "; ", ready to paste in the CC box.
+
+**Draft email when the packing list is missing (v0.12)**
+- On an Inbound Booked ticket with no packing list attached, the packing list box shows **✉ Draft reply to client**.
+- It opens **Reply on the same ticket** (same thread) and fills it in behind a "Quiqi is drafting the reply…" card, so you only see the finished reply:
+  - **CC:** the client's Quiqdash login email and ops contact emails (from Salesforce). The CCs Freshdesk adds by default (warehouse and Quiqup addresses) are removed.
+  - **To:** Freshdesk doesn't allow changing it on a reply. On Inbound Booked tickets it stays ffsupport@quiqup.com.
+  - **Message:** asks for the packing list (SKUs and quantities, number of cartons, number of pallets). It replaces the "Hi Partner," greeting and sits above your signature.
+- **Quiqi never sends it.** Check it, edit if needed, and click **Send** yourself. To drop it, use the bin icon next to Send.
+- A PDF or other file counts as a packing list being there, so the button doesn't show. PDFs aren't read yet: open them to check.
+
+**Packing list: cartons and pallets (v0.12)**
+- On a Freshdesk ticket about an inbound (ASN, packing list, cartons, pallets or gate pass in the text), the panel shows a **Packing list** box.
+- It reads the packing list attached to the ticket or its replies (any spreadsheet the client sends). Quiqup's own ASN sheet and commercial invoice are skipped. For each file it shows the number of **boxes** (cartons) and **pallets**, and how it found them: a labelled total ("Total cartons: 122"), the sum of a column ("No. of cartons"), or the number of different values in an ID column ("Carton No", where "1-10" counts as 10). It also shows the SKU lines and total units.
+- It also shows counts written in the emails themselves, like "Quantity: 122 cartons".
+- Reads .xlsx and .csv; old .xls files and PDFs are listed but not read yet.
+- **Template check: not set up yet.** Once the packing list template is added (`TEMPLATE` at the top of `packing.js`), Quiqi will say whether the client's file follows it. It never emails the client.
+- How it reads the files: Freshdesk's own ticket data (with your Freshdesk login) lists the attachments, and Quiqi downloads each file (up to 5 MB) and reads it inside the browser. Nothing is sent anywhere else.
+
 Order ID extraction was removed in v0.7: it wasn't useful enough.
 
 **Account manager (AM) and BDM**
