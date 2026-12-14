@@ -29,27 +29,53 @@ const QQDraft = (() => {
     return out;
   }
 
-  // The message asking the client for the packing list. ib = the inbound from core.js (parseInbound).
-  function packingListRequest(ib, client) {
+  // What is missing: needs = { packing: true|false, gate: [bad gate pass fields] | null } (v0.17).
+  const needGate = (needs) => !!(needs && needs.gate && needs.gate.length);
+  function needsText(needs) {
+    const p = !!(needs && needs.packing), g = needGate(needs);
+    return p && g ? "📦🚚 No packing list, and the gate pass details are missing or not valid"
+      : g ? "🚚 Gate pass details are missing or not valid"
+      : "📦 No packing list attached";
+  }
+  function needsTitle(needs) {
+    const p = !!(needs && needs.packing), g = needGate(needs);
+    return p && g ? "No packing list or gate pass details 📦🚚" : g ? "Gate pass details missing 🚚" : "No packing list included 📦";
+  }
+
+  // The message to the client. ib = the inbound from core.js (parseInbound). Asks for the packing
+  // list, the gate pass (courier) details, or both, in one email (v0.17).
+  function requestEmail(ib, client, needs) {
+    needs = needs || { packing: true };
+    const p = !!needs.packing, g = needGate(needs);
     const name = ((client && client.n) || ib.clientNameInEmail || ib.clientName || "").replace(/\s*-\s*Fulfil+ment$/i, "");
     const when = [ib.scheduledDate ? ib.scheduledDate.split("-").reverse().join("/") : "", ib.scheduledTime ? ib.scheduledTime + " (Dubai time)" : ""].filter(Boolean).join(", ");
-    const html = [
+    const out = [
       `<p>Hi ${esc(name)} team,</p>`,
       `<p>Thank you for booking your inbound <b>${esc(ib.asn)}</b>${when ? `, scheduled for ${esc(when)}` : ""}${ib.warehouse ? ` at ${esc(ib.warehouse)}` : ""}.</p>`,
+    ];
+    if (p && g) out.push(`<p>Before the inbound, we need two things from you:</p>`);
+    if (p) out.push(
+      p && g ? `<p><b>1. Packing list</b></p>` : "",
       `<p>We did not receive a packing list with this booking. Please reply to this email with the packing list for this shipment, showing:</p>`,
       `<ul><li>each SKU and its quantity</li><li>the number of cartons</li><li>the number of pallets (if any)</li></ul>`,
       `<p>The packing list is very important: the warehouse uses it to receive and check your stock, and without it receiving may be delayed.</p>`,
-      `<p>Thank you,</p><p><br></p>`,
-    ].join("");
-    return { html };
+    );
+    if (g) out.push(
+      p && g ? `<p><b>2. Courier details for the gate pass</b></p>` : "",
+      `<p>We need valid courier details to request the gate pass${ib.warehouse ? ` at ${esc(ib.warehouse)}` : ""}. These details in the booking are missing or not valid:</p>`,
+      `<ul>${needs.gate.map((f) => `<li>${esc(f.label)}: ${f.value ? `“${esc(f.value)}” (${esc(f.why)})` : "not given"}</li>`).join("")}</ul>`,
+      `<p>Please reply with the vehicle's plate number (with the emirate and plate code, for example Dubai Q 11372), the courier's full name and their mobile number. Without them the warehouse can't issue a gate pass, and the vehicle may be refused at the gate.</p>`,
+    );
+    out.push(`<p>Thank you,</p><p><br></p>`);
+    return { html: out.filter(Boolean).join("") };
   }
+  const packingListRequest = (ib, client) => requestEmail(ib, client, { packing: true });
 
-  // Button markup for the packing list box. Data goes through data-* attributes.
-  // No button any more (v0.14.1): the reply is drafted automatically. This shows what Quiqi did.
-  function button(ib, client) {
+  // The note in the panel. No button any more (v0.14.1): the reply is drafted automatically.
+  function button(ib, client, needs) {
     const cc = clientEmails(client);
     if (!cc.length) return `<div class="warn">No client email in Salesforce, so Quiqi can't draft the request.</div>`;
-    const s = statusByPage[pageKey()] || { text: "📦 No packing list attached. Quiqi is drafting the request to the client…" };
+    const s = statusByPage[pageKey()] || { text: needsText(needs || { packing: true }) + ". Quiqi is drafting the request to the client…" };
     return `<div class="${noteClass(s)}">${esc(s.text)}</div>`;
   }
 
@@ -132,7 +158,7 @@ const QQDraft = (() => {
     a.onfinish = () => s.remove();
   }
 
-  function toast(state, sub) {
+  function toast(state, sub, title) {
     let host = document.getElementById("quiqi-toast");
     let fresh = false;
     if (!host) {
@@ -145,7 +171,7 @@ const QQDraft = (() => {
     const root = host.shadowRoot;
     const t = root.querySelector(".t");
     const look = {
-      busy: ["•ᴗ•", "No packing list included 📦", `Drafting an email to the client<span class="dots"></span>`],
+      busy: ["•ᴗ•", title || "No packing list included 📦", `Drafting an email to the client<span class="dots"></span>`],
       done: ["^ᴗ^", "Email drafted ✉️", "It's ready below. Check it, then hit Send."],
       bad: ["•_•", "Couldn't draft the email", esc(sub || "")],
     }[state];
@@ -204,13 +230,14 @@ const QQDraft = (() => {
     if (state !== "busy") toastTimer = setTimeout(close, state === "done" ? 5500 : 9000);
   }
 
-  async function draft(cc, html, auto) {
+  async function draft(cc, html, auto, needs) {
     const say = sayFor(pageKey());
-    say(auto ? "📦 No packing list attached. Quiqi is drafting the request to the client…" : "Opening the reply…");
-    if (auto) toast("busy");
+    const what = needsText(needs || { packing: true });
+    say(auto ? what + ". Quiqi is drafting the request to the client…" : "Opening the reply…");
+    if (auto) toast("busy", "", needsTitle(needs || { packing: true }));
     try {
       const r = await chrome.runtime.sendMessage({ type: "qq-draft-email", cc, html });
-      const done = auto ? "✓ No packing list attached, so Quiqi drafted the request below. Check it, then click Send." : "✓ Reply drafted below on this ticket. Check it, then click Send.";
+      const done = auto ? "✓ " + what.replace(/^\S+\s/, "") + ", so Quiqi drafted the request below. Check it, then click Send." : "✓ Reply drafted below on this ticket. Check it, then click Send.";
       if (r && r.ok && r.warning) { say("Reply drafted below, but " + r.warning + ".", true); if (auto) toast("done"); }
       else if (r && r.ok) { say(done); if (auto) toast("done"); }
       else { say((r && r.error) || "Couldn't draft the reply.", true); if (auto) toast("bad", (r && r.error) || ""); }
@@ -241,6 +268,7 @@ const QQDraft = (() => {
   // is typing: never overwritten).
   const AUTO_KEY = "qqAutoDraft"; // false = off (default on)
   const ASKED = /did not receive a packing list|please (share|send|provide)[^.\n]{0,60}packing list/i;
+  const ASKED_GATE = /valid courier details to request the gate pass|please (share|send|provide)[^.\n]{0,80}(gate pass|courier details|plate number)/i;
   let current = null; // the ticket already handled in this visit
 
   // Called when the agent leaves a ticket, so opening it again drafts again if needed.
@@ -249,7 +277,8 @@ const QQDraft = (() => {
     Object.keys(statusByPage).forEach((k) => delete statusByPage[k]);
   }
 
-  function maybeAuto(ticketId, ib, client, text) {
+  function maybeAuto(ticketId, ib, client, text, needs) {
+    needs = needs || { packing: true };
     if (!ticketId || current === ticketId) return;
     const cc = clientEmails(client);
     if (!cc.length || !ib || !ib.asn) return;
@@ -260,16 +289,19 @@ const QQDraft = (() => {
       try {
         if (!new RegExp("tickets/" + ticketId + "(\\D|$)").test(location.pathname)) { current = null; return; } // agent moved on
         const st = await chrome.storage.local.get(AUTO_KEY);
-        if (st[AUTO_KEY] === false) return say("No packing list. Automatic draft is off (Quiqi popup).", true);
+        if (st[AUTO_KEY] === false) return say(needsText(needs) + ". Automatic draft is off (Quiqi popup).", true);
         const replyOpen = !!document.querySelector("[data-test-id=to-field]");
-        if (ASKED.test(text) || ASKED.test((document.querySelector("main") || document.body).innerText || "")) {
-          return say(replyOpen ? "The packing list request is already drafted below. Check it, then click Send." : "The packing list request was already sent on this ticket.");
+        const page = text + "\n" + ((document.querySelector("main") || document.body).innerText || "");
+        // Only ask for what hasn't been asked on this ticket already.
+        const left = { packing: needs.packing && !ASKED.test(page), gate: needGate(needs) && !ASKED_GATE.test(page) ? needs.gate : null };
+        if (!left.packing && !needGate(left)) {
+          return say(replyOpen ? "The request is already drafted below. Check it, then click Send." : "The request was already sent on this ticket.");
         }
         if (replyOpen) return say("A reply is already open on this ticket, so Quiqi left it as it is.");
-        await draft(cc, packingListRequest(ib, client).html, true);
+        await draft(cc, requestEmail(ib, client, left).html, true, left);
       } catch (e) { say("Couldn't draft the reply: " + (e.message || e), true); }
     }, 1500);
   }
 
-  return { reset, clientEmails, packingListRequest, button, wire, maybeAuto, toast, AUTO_KEY };
+  return { reset, clientEmails, packingListRequest, requestEmail, button, wire, maybeAuto, toast, AUTO_KEY };
 })();

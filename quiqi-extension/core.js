@@ -150,5 +150,57 @@ const QQ = (() => {
     return "https://quiqup.lightning.force.com/lightning/r/Account/" + id + "/view";
   }
 
-  return { findEmails, matchClients, parseInbound, findAsnClients, salesforceUrl };
+  // ---------- Gate pass (v0.17) ----------
+  // FSL1 (Freight Systems) and EL_DXB (Emirates Logistics) issue a gate pass for the courier, so the
+  // inbound email's Courier Details must be real: a plate number, the courier's name and a phone
+  // number. Returns null for other warehouses, else { ok, fields: [{ key, label, value, ok, why }] }.
+  const GATE_PASS_WAREHOUSES = /^(FSL1|EL_DXB)$/;
+  const PLACEHOLDER = /^(test(ing)?|tbc|tbd|tba|n\/?a|na|none|nil|null|no|unknown|later|x+|-+|\.+|0+|1+|123\d*|abc|asdf\w*|qwerty|dummy|sample|courier|driver|name|plate|contact)$/i;
+  // Keyboard mashing: 4+ letters with no vowel ("gdfsgdfg", "sfdtggdf", "fdgdf").
+  const MASHED = (v) => { const l = v.replace(/[^a-z]/gi, ""); return l.length >= 4 && !/[aeiouy]/i.test(l); };
+
+  const FAKE_DIGITS = (d) => /^(\d)\1+$/.test(d) || "0123456789".includes(d) || /0{6,}$/.test(d);
+
+  function checkPlate(v) {
+    if (!v) return "not given";
+    if (PLACEHOLDER.test(v)) return "not a real plate number"; // letters like "Q … DXB" have no vowels, so no MASHED check here
+    const digits = v.replace(/\D/g, "");
+    // Letters only ("AD") is accepted for now (Hussein, 14 Dec, ticket 554808); keyboard mashing is not.
+    if (!digits && MASHED(v)) return "not a real plate number";
+    if (digits.length > 6) return "too many digits for a plate number";
+    if (digits.length >= 4 && FAKE_DIGITS(digits)) return "looks like a placeholder";
+    return "";
+  }
+
+  function checkName(v) {
+    if (!v) return "not given";
+    if (PLACEHOLDER.test(v) || MASHED(v)) return "not a real name";
+    if ((v.match(/[a-z\u0600-\u06FF]/gi) || []).length < 2) return "not a real name";
+    return "";
+  }
+
+  function checkPhone(v) {
+    if (!v) return "not given";
+    if (/[a-z]{2,}/i.test(v)) return "not a phone number";
+    let d = v.replace(/\D/g, "");
+    if (/^(00)?971/.test(d)) d = "0" + d.replace(/^(00)?971/, ""); // +971 50… → 050…
+    if (/^5\d{8}$/.test(d)) d = "0" + d;                            // 50… → 050…
+    if (d.length >= 5 && FAKE_DIGITS(d.replace(/^05/, ""))) return "looks like a placeholder";
+    if (/^05\d{8}$/.test(d) || /^0[2-9]\d{7}$/.test(d)) return "";  // UAE mobile or landline
+    if (/^\+/.test(v.trim()) && d.length >= 8 && d.length <= 15) return ""; // other country, with +
+    return "not a valid phone number";
+  }
+
+  function gatePass(ib) {
+    if (!ib || !GATE_PASS_WAREHOUSES.test(ib.warehouseCode || "")) return null;
+    if (/quiqup\s*collection/i.test(ib.inboundType || "")) return null;
+    const fields = [
+      { key: "plate", label: "Plate number", value: ib.plate || "", why: checkPlate(ib.plate || "") },
+      { key: "courier", label: "Courier name", value: ib.courier || "", why: checkName(ib.courier || "") },
+      { key: "contact", label: "Courier contact", value: ib.courierContact || "", why: checkPhone(ib.courierContact || "") },
+    ].map((f) => ({ ...f, ok: !f.why }));
+    return { ok: fields.every((f) => f.ok), fields };
+  }
+
+  return { findEmails, matchClients, parseInbound, findAsnClients, salesforceUrl, gatePass };
 })();

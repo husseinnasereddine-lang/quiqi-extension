@@ -329,21 +329,36 @@ const QQPacking = (() => {
     const relevant = /packing\s*list|carton|pallet|\bASN\b|inbound|gate\s*pass/i.test(text);
     if (!relevant && !(st.files || []).length) return "";
 
+    // Gate pass (v0.17): FSL1 and EL need real courier details in the booking.
+    const ib = typeof QQ !== "undefined" ? QQ.parseInbound(text) : null;
+    const gp = ib && QQ.gatePass ? QQ.gatePass(ib) : null;
+    const badGate = gp && !gp.ok ? gp.fields.filter((f) => !f.ok) : null;
+    const canDraft = ib && typeof QQDraft !== "undefined";
+    const noFiles = st.status === "done" && !st.files.length;
+    const needs = { packing: noFiles, gate: badGate };
+
     let filesHtml;
     if (st.status === "loading") filesHtml = '<div class="empty">Reading the attached files…</div>';
     else if (st.status === "error") filesHtml = `<div class="warn">Couldn't list the attachments: ${esc(st.error)}</div>`;
     else if (!st.files.length) {
       // Inbound booked without a packing list: Quiqi drafts the request to the client by itself and
       // shows what it did as a note (never sent by Quiqi).
-      const ib = typeof QQ !== "undefined" ? QQ.parseInbound(text) : null;
       filesHtml = '<div class="empty">No packing list attached to this ticket.</div>';
-      if (ib && typeof QQDraft !== "undefined") {
-        filesHtml = QQDraft.button(ib, ib.client);
-        // Drafts the reply by itself when the ticket opens (draft-email.js decides if it's safe).
-        if (st.status === "done") QQDraft.maybeAuto(ticketId, ib, ib.client, text);
-      }
+      if (canDraft) filesHtml = QQDraft.button(ib, ib.client, needs);
     }
     else filesHtml = st.files.map(fileHtml).join("");
+
+    // Drafts the reply by itself when the ticket opens (draft-email.js decides if it's safe): for a
+    // missing packing list, bad gate pass details, or both, in one email.
+    if (canDraft && st.status === "done" && (noFiles || badGate)) QQDraft.maybeAuto(ticketId, ib, ib.client, text, needs);
+
+    let gateHtml = "";
+    if (gp) {
+      const rows = gp.fields.map((f) => `<div class="row"><span class="lbl">${esc(f.label)}</span><span class="val">${f.value ? esc(f.value) : '<span class="warn">Not given</span>'}${f.ok ? " ✓" : f.value ? ` <span class="warn">✗ ${esc(f.why)}</span>` : ""}</span></div>`).join("");
+      // The draft note sits here when the packing list is fine but the gate pass isn't.
+      const note = badGate && canDraft && st.status === "done" && !noFiles ? QQDraft.button(ib, ib.client, needs) : "";
+      gateHtml = `<h3>Gate pass · ${esc(ib.warehouseCode)}</h3><div class="card">${rows}${gp.ok ? '<div class="note ok">✓ Courier details look valid for the gate pass.</div>' : note}</div>`;
+    }
 
     const textHtml = fromText.boxes.length || fromText.pallets.length
       ? `<div class="row"><span class="lbl">In the emails</span><span class="val">${[
@@ -352,7 +367,7 @@ const QQPacking = (() => {
         ].join("<br>")}</span></div>`
       : "";
 
-    return `<h3>Packing list</h3><div class="card">${filesHtml}${textHtml}</div>`;
+    return `${gateHtml}<h3>Packing list</h3><div class="card">${filesHtml}${textHtml}</div>`;
   }
 
   function fileHtml(f) {
