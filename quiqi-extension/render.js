@@ -108,6 +108,36 @@ const QQRender = (() => {
     return `<div class="row"><span class="lbl">AM</span><span class="val">${val}</span></div>`;
   }
 
+  // Cutoff times and linehaul method (Salesforce) from cutoffs.js.
+  const LINEHAUL = { "Standard linehaul route": "Standard", "Bespoke linehaul timings": "Bespoke" };
+  const cutoffRec = (id) => (id && typeof QQ_CUTOFFS !== "undefined" && QQ_CUTOFFS.byId[String(id).slice(0, 15)]) || null;
+
+  // AM for any account (not only fulfilment clients), from the account owner in cutoffs.js.
+  function anyAmRow(id) {
+    const x = cutoffRec(id);
+    const am = x && x.am != null ? QQ_CUTOFFS.ams[x.am] : null;
+    let val;
+    if (!am) val = '<span class="warn">Not recorded</span>';
+    else if (am[0] === "Team Infra") val = '<span class="warn">None assigned</span> <span class="muted-inline">(self-signup, Customer Support)</span>';
+    else val = esc(am[0]) + (am[1] ? "" : ' <span class="muted-inline">(no longer active)</span>');
+    return `<div class="row"><span class="lbl">AM</span><span class="val">${val}</span></div>`;
+  }
+
+  function cutoffRows(id) {
+    const x = cutoffRec(id) || {};
+    const times = [["Same day", x.sd], ["Next day", x.nd], ["4-hour", x.h4]].filter((t) => t[1]);
+    const cut = times.length
+      ? times.map((t) => `${t[0]} <b>${esc(t[1])}</b>`).join(" · ")
+      : '<span class="warn">Not recorded</span>';
+    let lh;
+    if (!x.l) lh = '<span class="warn">Not recorded</span>';
+    else if (LINEHAUL[x.l]) lh = `<b>${LINEHAUL[x.l]}</b>`;
+    else lh = `${esc(x.l)} <span class="muted-inline">(not set to Standard or Bespoke)</span>`;
+    if (x.lt) lh += `<div class="muted-inline" style="white-space:pre-line;margin-top:2px">Timing: ${esc(x.lt.trim())}</div>`;
+    return `<div class="row"><span class="lbl">Cutoff</span><span class="val">${cut}</span></div>
+        <div class="row"><span class="lbl">Linehaul</span><span class="val">${lh}</span></div>`;
+  }
+
   // Says which kind of client email the ticket's email matched.
   function matchedLabel(hit) {
     if (hit.via === "asn") return "";
@@ -181,8 +211,10 @@ const QQRender = (() => {
         ${c ? `<div class="row"><span class="lbl">Warehouse</span><span class="val ${c.wc ? "" : "warn"}">${esc(c.w)}</span></div>
         ${warehousePoc(c.wc)}
         ${amRow(c.id)}
+        ${cutoffRows(c.id)}
         <div class="row"><span class="lbl">BDM</span><span class="val">${c.o === "Team" ? "None (self-signup)" : esc(c.o || "Not recorded")}</span></div>
-        ${ccDropdown(c, c.wc)}` : ""}
+        ${ccDropdown(c, c.wc)}` : o.businessPartnerID ? `${anyAmRow(o.businessPartnerID)}
+        ${cutoffRows(o.businessPartnerID)}` : ""}
         ${o.businessPartnerID ? `<div class="via">From Quiqdash order <b>${esc(o.id)}</b> · <a href="${QQ.salesforceUrl(o.businessPartnerID)}" target="_blank" rel="noopener">Open in Salesforce ↗</a></div>` : ""}
       </div>`;
     return { client: c, markup: `<div class="qq"><h3>Client of this order</h3>${card}</div>` };

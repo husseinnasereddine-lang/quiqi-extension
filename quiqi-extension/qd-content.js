@@ -60,7 +60,7 @@
           <div class="btns"><button class="btn" id="min" title="Minimise">–</button></div>
         </div>
         <div class="body">${res.markup}</div>
-        <div class="foot">Demo · ${res.client ? "fulfilment client details from the " + QQ_DATA.snapshot + " snapshot" : "client from this order"}</div>
+        <div class="foot">Demo · ${res.client ? "fulfilment client details from the " + QQ_DATA.snapshot + " snapshot · " : ""}AM, cutoff and linehaul from Salesforce, ${typeof QQ_CUTOFFS !== "undefined" ? QQ_CUTOFFS.snapshot : ""} snapshot</div>
       </div>`;
     QQRender.wireCopy(shadow);
     shadow.getElementById("min").onclick = (e) => { e.stopPropagation(); collapsed = true; QQRender.saveCollapsed(true); render(); };
