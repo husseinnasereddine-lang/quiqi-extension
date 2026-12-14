@@ -193,6 +193,7 @@ The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.18.1) w
 | File | What |
 |---|---|
 | `PROGRESS.md` | This file |
+| `README.md` | Overview for GitHub: features for Last Mile, Fulfilment and KSA, install, safety |
 | `fulfillment-support-extension-plan.md` | The plan |
 | `Active Fulfilment Clients 2026-12-07.xlsx` | Live fulfilment client list |
 | `quiqi-extension/` | The Chrome extension (load it in `chrome://extensions` with Load unpacked). See its README. |
