@@ -47,7 +47,7 @@
     const fromField = tidy(val("NATIONAL ADDRESS"));
     let code = isCode(fromField) ? fromField : "";
     if (!code && /saudi|^K?SA$/i.test(val("COUNTRY"))) { const m = sec.toUpperCase().match(/\b[A-Z]{4}\s?\d{4}\b/); if (m) code = m[0].replace(/\s/g, ""); }
-    return { code, name: val("NAME"), country: val("COUNTRY"), city: val("CITY") };
+    return { code, name: val("NAME"), country: val("COUNTRY"), city: val("CITY"), address1: inp("address.address1") || val("ADDRESS1") };
   }
 
   // Runs inside the Quiqdash order page (Chrome's "MAIN" world, so it can use Quiqdash's sign-in).
@@ -56,7 +56,7 @@
   // (PUT {platform API}/quiqdash/orders/waypoints/{order}). Whatever was in Address 1 is replaced, not
   // added to. Address 2, apartment, town, country and map pin are sent back exactly as they are now.
   // Everything it needs is inside this function, because Chrome runs it in the page on its own.
-  async function saveAddress1(address, orderId) {
+  async function saveAddress1(address, orderId, nationalCode) {
     const newAddress = String(address || "").trim();
     if (!newAddress) return { ok: false, error: "There's no address to save." };
 
@@ -98,6 +98,9 @@
       pin_check_type: "oms_update",
       waypoint_type: "destination",
     };
+    // v0.16: a code found from the address also goes in the National Address field (Quiqdash's own
+    // Admin edit sends ksa_national_address in this same request for KSA receivers).
+    if (nationalCode) body.ksa_national_address = String(nationalCode);
     let res;
     try {
       res = await fetch(base.replace(/\/$/, "") + "/quiqdash/orders/waypoints/" + encodeURIComponent(orderId), {
@@ -121,14 +124,21 @@
   function render(rcv, result, busy) {
     let h = `<div class="card"><div class="h">KSA receiver address</div>`;
     h += `<div class="who">${esc(rcv.name || "Receiver")}${rcv.city ? " · " + esc(rcv.city) : ""}</div>`;
-    h += `<div class="row"><span class="code">${esc(rcv.code)}</span>
+    const saveLabel = result && result.fromAddress ? "Save address + national address" : "Save to Address 1";
+    if (rcv.code) {
+      h += `<div class="row"><span class="code">${esc(rcv.code)}</span>
           <button id="ksaGo" ${busy ? "disabled" : ""}>${busy ? "Searching…" : result ? "Search again" : "Search"}</button></div>`;
+    } else {
+      h += `<div class="note">No national address on this order. Address 1:</div><div class="addr">${esc(rcv.address1)}</div>
+          <div class="row"><button id="ksaGo" ${busy ? "disabled" : ""}>${busy ? "Searching…" : result ? "Search again" : "Find national address"}</button></div>`;
+    }
     if (busy) h += `<div class="note">Looking it up on Google, this takes a few seconds…</div>`;
+    if (result && result.ok && result.fromAddress) h += `<div class="row"><span class="note">Found national address</span><span class="code">${esc(result.code)}</span></div>`;
     if (result && result.ok) {
       h += `<div class="addr" id="ksaAddr">${esc(result.address)}</div>
-            <div class="row"><button id="ksaPaste">Save to Address 1</button></div>
+            <div class="row"><button id="ksaPaste">${saveLabel}</button></div>
             <div id="ksaPasteMsg"></div>
-            <div class="note">From ${esc(result.source)}. Check it matches the order first: one click replaces the order's receiver Address 1 in Quiqdash.</div>`;
+            <div class="note">From ${esc(result.source)}. Check it matches the order first: one click replaces the order's receiver Address 1 in Quiqdash${result.fromAddress ? ", and puts " + esc(result.code) + " in National Address" : ""}.</div>`;
     } else if (result) {
       h += `<div class="err">${esc(result.error || "Something went wrong.")}</div>`;
       if (result.searchUrl) h += `<div class="note"><a href="${esc(result.searchUrl)}" target="_blank">Open the Google search</a> to look yourself.</div>`;
@@ -147,26 +157,28 @@
         [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
         const orderId = ((tab.url || "").match(/\/order\/(\d+)/) || [])[1];
         if (!orderId) throw new Error("this isn't a Quiqdash order page");
-        const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: saveAddress1, args: [result.address, orderId] });
+        const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: saveAddress1, args: [result.address, orderId, result.fromAddress ? result.code : ""] });
         out = r && r.result;
       } catch (e) { out = { ok: false, error: "Quiqi couldn't reach the page (" + (e.message || e) + "). Nothing was changed." }; }
       if (out && out.ok) {
         ps.textContent = "Saved ✓";
-        msg.innerHTML = `<div class="note">Address 1 was "${esc(out.old || "empty")}". The order page reloads to show the change.</div>`;
+        msg.innerHTML = `<div class="note">Address 1 was "${esc(out.old || "empty")}"${result.fromAddress ? ` and National Address is now ${esc(result.code)}` : ""}. The order page reloads to show the change.</div>`;
         setTimeout(() => chrome.tabs.reload(tab.id), 1200);
       } else {
-        ps.disabled = false; ps.textContent = "Save to Address 1";
+        ps.disabled = false; ps.textContent = saveLabel;
         msg.innerHTML = `<div class="err">${esc((out && out.error) || "Something went wrong. Check the order before trying again.")}</div>`;
       }
     };
   }
 
+  const cacheKey = (rcv) => (rcv.code ? "ksa:" + rcv.code : "ksa-rev:" + rcv.address1);
+
   async function search(rcv) {
     render(rcv, null, true);
     let result;
-    try { result = await lookup(rcv.code); }
-    catch (e) { result = { ok: false, error: "Quiqi couldn't search (" + (e.message || e) + ").", searchUrl: googleUrl(rcv.code) }; }
-    await chrome.storage.session.set({ ["ksa:" + rcv.code]: result });
+    try { result = rcv.code ? await lookup(rcv.code) : await reverseLookup(rcv); }
+    catch (e) { result = { ok: false, error: "Quiqi couldn't search (" + (e.message || e) + ").", searchUrl: googleUrl(rcv.code || rcv.address1) }; }
+    await chrome.storage.session.set({ [cacheKey(rcv)]: result });
     render(rcv, result, false);
   }
 
@@ -189,6 +201,48 @@
     return { ok: false, error: "Google didn't show an address for " + code + ".", searchUrl: url };
   }
 
+  // v0.16 reverse search: the order has an address but no national address code. Google's map card
+  // shows the code for "building number + street" (e.g. "7591 احمد الصنهاجي" gives AKUD7591), not for a
+  // map pin or a district alone. A code's 4 digits are the building number, so a code is only taken
+  // when it ends with the address's building number; with no building number, only a code in Google's
+  // map card counts. At most 4 Google requests per click.
+  function reverseQueries(address1, city) {
+    const a = toLatinDigits(address1)
+      .replace(/\b(saudi arabia|kingdom of saudi arabia)\b|المملكة العربية السعودية|السعودية/gi, " ")
+      .replace(/\b\d{5}\b/g, " ").replace(/\s+/g, " ").replace(/^[\s,،]+|[\s,،]+$/g, "").trim();
+    const cityIn = city && !a.toLowerCase().includes(String(city).toLowerCase());
+    const b = (a.match(/(?:^|[\s,،])(\d{4})(?=[\s,،]|$)/) || [])[1] || "";
+    let street = "";
+    if (b) { const m = a.match(new RegExp("(?:^|[\\s,،])" + b + "\\s+([^,،]+)")); if (m) street = m[1].trim(); }
+    const qs = [a];
+    if (b && street) qs.push(b + " " + street + (city ? " " + city : ""), b + " " + street);
+    if (cityIn) qs.push(a + ", " + city);
+    return { building: b, queries: [...new Set(qs.filter(Boolean))].slice(0, 4) };
+  }
+
+  async function reverseLookup(rcv) {
+    const { building, queries } = reverseQueries(rcv.address1, rcv.city);
+    if (!queries.length) return { ok: false, error: "Address 1 is empty, so there's nothing to search." };
+    for (const q of queries) {
+      const url = googleUrl(q);
+      const res = await fetch(url, { credentials: "include" });
+      if (/\/sorry\//.test(res.url) || res.status === 429) return { ok: false, error: "Google wants to check you're not a robot. Open the search, do the check, then click Search again.", searchUrl: url };
+      if (!res.ok) continue;
+      const lines = toLines(new DOMParser().parseFromString(await res.text(), "text/html"));
+      const mi = lines.findIndex((l) => /^(Map results|نتائج الخريطة)$/i.test(l));
+      // With a building number: any code on the page that ends with it. Without one: only a code in
+      // Google's own map card, which is Google matching the address to one place.
+      const zone = building ? lines : mi >= 0 ? lines.slice(mi, mi + 7) : [];
+      const code = ((zone.join(" ").toUpperCase().match(/\b[A-Z]{4}\d{4}\b/g) || []).find((c) => !building || c.endsWith(building))) || "";
+      if (!code) continue;
+      const found = readAddress(lines, code);
+      if (!found) continue;
+      const f = formatKsa(found.address, code);
+      return { ok: true, code, fromAddress: true, query: q, address: f.postcode ? f.address + " " + f.postcode : f.address, source: found.source + " (searched “" + q + "”)" };
+    }
+    return { ok: false, error: "Google didn't find a national address for this address (tried " + queries.length + " searches). Check the building number and street, or ask the customer for their national address code.", searchUrl: googleUrl(queries[0]) };
+  }
+
   // The page's text, one line per block (the parsed page isn't drawn, so there's no innerText).
   function toLines(doc) {
     const BLOCK = /^(DIV|P|H1|H2|H3|H4|LI|UL|OL|TR|TD|TABLE|SECTION|HEADER|FOOTER|BR|CITE)$/;
@@ -209,7 +263,7 @@
   // Puts a Google address in the agreed order (v0.15):
   //   JFRA8084، 8084 هشام بن حجيرة، 3316, AR Rayaan District, Jeddah
   // = code، building and street، additional number, district, city. The 5-digit postal code is taken
-  // out (shown on its own line) and "Saudi Arabia" is dropped. After the code and after Arabic parts
+  // out (lookup puts it back after the city, v0.15.3) and "Saudi Arabia" is dropped. After the code and after Arabic parts
   // the separator is the Arabic comma "، ", otherwise ", ".
   // Arabic-Indic (٠١٢) and Persian (۰۱۲) digits to 0-9, so Arabic results read the same as English ones.
   function toLatinDigits(s) {
@@ -281,11 +335,16 @@
       const [out] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readReceiver });
       rcv = out && out.result;
     } catch (e) { return; }
+    if (rcv && !rcv.code && /saudi|^K?SA$/i.test(rcv.country) && String(rcv.address1 || "").trim().length > 3) {
+      const saved = (await chrome.storage.session.get(cacheKey(rcv)))[cacheKey(rcv)];
+      render(rcv, saved && saved.ok ? saved : null, false);
+      return;
+    }
     if (!rcv || !rcv.code) {
       if (rcv && /saudi|^K?SA$/i.test(rcv.country)) box.innerHTML = `<div class="card"><div class="h">KSA receiver address</div><div class="note">No national address code on this order's receiver.</div></div>`;
       return;
     }
-    const saved = (await chrome.storage.session.get("ksa:" + rcv.code))["ksa:" + rcv.code];
+    const saved = (await chrome.storage.session.get(cacheKey(rcv)))[cacheKey(rcv)];
     render(rcv, saved && saved.ok ? saved : null, false);
   })();
 })();

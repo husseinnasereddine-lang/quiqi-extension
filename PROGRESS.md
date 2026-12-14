@@ -5,18 +5,33 @@ Owner: Hussein Nasereddine
 
 ## Where things stand
 
-The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.15.3) works for personal testing on Freshdesk. On 14 Dec Hussein confirmed the automatic packing list draft and popup (0.14.x), the packing list reading fixes (554808, 554837) and the KSA address format with the postal code kept in the address (0.15.3). Hussein confirmed v0.7.1 works on 9 Dec; v0.8 (Open as client) and v0.9 (Quiqdash order panel) were confirmed working by Hussein on 9 Dec; so was v0.9.1 (popup on order pages). The KSA receiver address box (v0.10 to v0.10.2) was confirmed working by Hussein on 10 Dec. v0.9.3 (minimise remembered) and v0.9.4 (client from any ASN) were tested in Chrome on ticket 553493 on 11 Dec. It reads the open ticket and shows:
-- the client, with status, warehouse, warehouse POC name, Quiqdash login email, account manager (AM), BDM and platform, plus which kind of email in the ticket matched (login, ops contact or domain)
-- the inbound details from "Inbound Booked" emails
-- a closed **Who to CC** dropdown on the client card: client emails (Quiqdash login, ops contacts) and the warehouse's emails, with Copy and Copy all (v0.12)
-- a **Packing list** box (v0.12): reads the client's packing list (.xlsx or .csv) attached to the ticket and shows **Cartons** and **Pallets** ("Not provided" when missing), plus SKU lines and units. Quiqup's ASN sheet and commercial invoice are skipped. PDFs are not read (Hussein's choice, 14 Dec): Quiqi says to open them. Template check waits for the template.
-- when an Inbound Booked ticket has **no packing list**, a **✉ Draft reply to client** button (v0.12): opens Reply on the same ticket with the client's emails in CC (warehouse CCs removed) and a message asking for the packing list. It never sends.
+The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.16.0) works for personal testing on Freshdesk and Quiqdash. Hussein confirmed on 14 Dec: the automatic packing list draft and its popup, the packing list reading fixes (tickets 554808, 554837), the KSA address format with the postal code kept in Address 1, and the Quiqdash order card for non-fulfilment clients (order 27993465, "all is good"). The reverse KSA search (0.16.0) is built and tested on live Google results; saving the code into the National Address field is not yet confirmed on an order. The folder is tracked with Git, on this computer only (no remote).
 
-Order ID extraction was removed in v0.7.
+## Features
 
-On Quiqdash KSA orders, the popup also has a separate **KSA receiver address** box (v0.10): it reads the receiver's national address code and, on Search, gets the full address from Google, ready to copy. Since v0.11 **Save to Address 1** replaces the receiver's Address 1 with it in one click (no confirm step, no Copy button), with no form opening.
+**On Freshdesk tickets (panel bottom right, and the toolbar popup)**
+- Finds the client from the sender's email (exact email, then domain) or from the ASN (which starts with the Salesforce Account ID).
+- Client card: status, warehouse, warehouse POC name, client email (Quiqdash login) with Copy, AM, BDM, platform, and which email matched.
+- **Open as client**: opens Quiqdash logged in as the client.
+- **Who to CC** dropdown: client emails and the warehouse's emails, with Copy and Copy all.
+- Inbound details from "Inbound Booked" emails (ASN, slot, warehouse) and **Copy row** for the FF tracker (columns A to J).
+- **Packing list** box: reads the client's packing list (.xlsx or .csv) attached to the ticket and shows SKUs, units, cartons and pallets. Invoice and Quiqup's own ASN sheets are skipped; "Cartons and pallets: Not provided" when neither is given. Understands Qty, Quantity, Units, Expected/Shipped/Packed Qty, Pack Qty (when it's the only quantity), Boxes, Carton ID and ranges like 1-10. PDFs are not read.
+- **Automatic packing list request**: when an Inbound Booked ticket has no packing list, Quiqi opens Reply with the client's emails in CC and the request message written in. The agent only checks it and clicks Send; Quiqi never sends. A coloured note and an animated popup (flies out of the Quiqi panel) say what it did. Skips tickets where the request was already sent or a reply is already open. On/off switch in the toolbar popup.
+- Panel can be minimised; the choice is remembered.
 
-Pushing to the FF tracker sheet is not connected yet. The folder is now tracked with Git, on this computer only.
+**On Quiqdash order pages (panel bottom right, and the toolbar popup)**
+- Client of the order (from Quiqdash's own order data), Quiqdash login with Copy and **Open as client**, link to Salesforce.
+- **AM, Cutoff (same day, next day, 4-hour) and Linehaul (Standard or Bespoke, plus timing notes)** for every client that ordered in the last 12 months and all fulfilment clients (4,861 accounts), from a Salesforce snapshot (`cutoffs.js`, 14 Dec 2026).
+- Fulfilment clients also show warehouse, WH POC, BDM and Who to CC.
+
+**KSA receiver address (toolbar popup on Quiqdash KSA orders)**
+- With a national address code (e.g. RNMA7803): **Search** gets the address from Google.
+- Without a code but with text in Address 1: **Find national address** searches the address on Google and finds the code (it must match the address's building number).
+- The address is written as "code، building street، additional number, district, city postal code", in English or Arabic, Arabic digits included; "Saudi Arabia" is dropped.
+- **Save to Address 1** (or **Save address + national address**) saves it in one click, using the same request as Quiqdash's Admin edit. It refuses when Quiqdash doesn't allow editing (e.g. In Transit) and shows the old Address 1 after saving.
+- Limits: Google gives no code for an address without a building number or for a map pin alone; Quiqdash ignores a separate postal code (so it stays in Address 1).
+
+**Data snapshots (refreshed by hand)**: client list (7 Dec), AM list (9 Dec), warehouse POCs, cutoffs/linehaul/AM for all ordering accounts (14 Dec).
 
 ## Done
 
@@ -70,6 +85,8 @@ Pushing to the FF tracker sheet is not connected yet. The folder is now tracked 
 | 14 Dec | Quiqi v0.15.2: postal code saved in the same one click as Address 1 | Hussein: "the postal code is not being added … just use the same logic for the address". The one-click save (PUT /quiqdash/orders/waypoints/{order}) now also sends `postcode` when Google gave one; the button reads **Save address + postal code**, and the message after saving shows the old Address 1 and old postal code. The Fill Edit form button was taken off the popup. Quiqdash's own Admin edit never sends `postcode` in this request, so whether the API stores it is **not confirmed**: if it is still empty after the page reloads, the API ignores the field and another route is needed. Not tried on an order by Claude (Hussein: no test edits). |
 | 14 Dec | Finding: the waypoint save drops the postal code | Order 27992385 (Kaion KSA, receiver AKUD7591), read only. Address History: two saves by Hussein, 1:23:15 PM (Google text "… Khamis Mushait 62481, Saudi Arabia" became "AKUD7591، 7591 احمد الصنهاجي، 4672, Al Mossa, Khamis Mushait") and 1:24:58 PM (same address, so Quiqi only saved because a postal code was sent). Audit Log payload of the 1:24:58 "Client Order Address Updated" event: `"postcode": null`. So PUT /quiqdash/orders/waypoints/{order} accepts the request but ignores `postcode`. The order's event does have a postcode field, so the backend can store one. Routes: (1) Quiqdash's own Edit + Save (sends the whole order: PATCH /api/fulfilment/orders/{id} for fulfilment orders like this one, PUT /orders/export/{id} otherwise); (2) engineering makes the waypoint endpoint accept `postcode`. Reading Quiqdash's API with Hussein's login from the browser was blocked by Claude's permission check, so the page's own Address History and Audit Log were read instead. |
 | 14 Dec | Quiqi v0.15.3: postal code kept in the address | Hussein: keep the postal code in the address and save it there, since it can't be saved alone. The address is now "code، building street، additional number, district, city postal code", e.g. "AKUD7591، 7591 احمد الصنهاجي، 4672, Al Mossa, Khamis Mushait 62481" and "JFRA8084، 8084 هشام بن حجيرة، 3316, AR Rayaan District, Jeddah 23753". Arabic digits and Arabic-only results give the same layout. Back to one **Save to Address 1** button; the ignored `postcode` field is no longer sent, and the separate Postal code line and the unused Fill Edit form code were removed. Checked on 6 sample lines (English, Arabic, mixed). | Confirmed by Hussein: "all is good". |
+| 14 Dec | Quiqi v0.16.0: reverse search, national address from the address line | Hussein: when a KSA order has no national address code but has information in Address 1, search that text and get the national address, then the same flow. The KSA box now shows Address 1 with **Find national address**. Quiqi searches Google with the address text (up to 4 searches: as written, building number + street + city, building number + street, address + city) and takes a code only if it ends with the address's 4-digit building number (a code's digits are the building number), or, with no building number, only from Google's map card. Then it reads the full address for that code as before, in the same format, and **Save address + national address** saves Address 1 and puts the code in the National Address field (`ksa_national_address`, sent in the same request Quiqdash's Admin edit uses for KSA receivers). Live Google test: "7591 احمد الصنهاجي، حي الموسى، خميس مشيط" gave AKUD7591 and "٨٠٨٤ هشام بن حجيرة، حي الريان" gave JFRA8084; "Istanbul Street, As Sulay, Riyadh" and "Villa 12, near Panda, Al Olaya" found nothing (Google doesn't give a code without a building number) and Quiqi says so. The map pin alone gives no code on Google. Not yet tried on an order; saving the National Address field is unconfirmed. |
+| 14 Dec | Quiqdash order card for non-fulfilment clients checked | Order 27993465 (The Abaya Lab, not fulfilment): the panel shows the client, Quiqdash login, AM Lejla Nicevic, Cutoff same day 10:00 / next day 14:00 / 4-hour 18:00, Linehaul Standard. Confirmed by Hussein: "all is good". Progress file now has a Features list. |
 | 13 Dec | Save to Address 1: one click | Hussein asked for one button after Search. The confirm click and the Copy address button were removed: **Save to Address 1** is now the only button and saves on the first click. Not yet tried in Chrome. |
 
 ### Account managers of live fulfilment clients (9 Dec 2026)
@@ -146,4 +163,7 @@ Pushing to the FF tracker sheet is not connected yet. The folder is now tracked 
 | `quiqi-extension/` | The Chrome extension (load it in `chrome://extensions` with Load unpacked). See its README. |
 | `quiqi-extension/am-list.js` | Account manager for each fulfilment client (9 Dec 2026) |
 | `quiqi-extension/warehouses.js` | Warehouse POC list. Edit it when a POC changes. |
+| `quiqi-extension/cutoffs.js` | AM, cutoff times and linehaul for every account that ordered in the last 12 months plus all fulfilment clients (Salesforce snapshot, 14 Dec 2026) |
+| `quiqi-extension/packing.js`, `draft-email.js` | Packing list reader and the automatic packing list request |
+| `quiqi-extension/ksa-popup.js` | KSA receiver address: search, reverse search, format and save |
 | `.gitignore` | Files Git should skip (temp and system files) |
