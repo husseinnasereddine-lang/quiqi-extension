@@ -101,7 +101,7 @@ const QQRender = (() => {
 
   // The floating panel (Freshdesk tickets and Quiqdash orders).
   const PANEL_STYLES = `
-    .panel { width: 330px; max-height: 70vh; display: flex; flex-direction: column; background: #f7f4fd; border-radius: 18px;
+    .panel { width: 330px; max-height: 70vh; display: flex; flex-direction: column; background: #f7f4fd; border-radius: 28px;
              box-shadow: 0 12px 32px rgba(43,35,64,.22), 0 0 0 1px rgba(91,43,181,.12); overflow: hidden;
              font: 13px -apple-system, "Segoe UI", Roboto, Arial, sans-serif; transform-origin: bottom right; }
     .panel.enter { animation: pop .45s cubic-bezier(.2,.9,.3,1.25); }
