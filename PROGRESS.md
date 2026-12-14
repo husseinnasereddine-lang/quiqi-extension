@@ -7,6 +7,36 @@ Owner: Hussein Nasereddine
 
 The demo Chrome extension **Quiqi** (folder `quiqi-extension`, version 0.18.1) works for personal testing on Freshdesk and Quiqdash. Hussein confirmed on 14 Dec: the automatic packing list draft and its popup, the packing list reading fixes (tickets 554808, 554837), the KSA address format with the postal code kept in Address 1, and the Quiqdash order card for non-fulfilment clients (order 27993465, "all is good"), and the gate pass check for FSL1 and EL (0.17.1, "all good"), and the livelier design with loading states (0.18.0, "all good"). The reverse KSA search (0.16.0) is built and tested on live Google results; saving the code into the National Address field is not yet confirmed on an order. The folder is tracked with Git, on this computer only (no remote).
 
+## Added on 14 Dec 2026 (summary)
+
+**Quiqdash orders**
+- AM, cutoff times (same day, next day, 4-hour) and linehaul (Standard or Bespoke) on every order card, for all clients, not just fulfilment.
+
+**Packing list (Freshdesk)**
+- No packing list: Quiqi drafts the request to the client by itself; the agent only clicks Send.
+- A popup flies out of the panel to say there's no packing list and the email is being drafted.
+- On/off switch for automatic drafts in the Quiqi popup.
+- Clearer packing list box: invoices and other spreadsheets hidden, missing cartons and pallets show "Not provided", SKUs and units always shown.
+- Units and cartons read correctly from columns like "Packed Qty", "Pack Qty" and "Boxes".
+
+**Gate pass (FSL and EL only)**
+- Checks plate number, courier name and courier contact on every inbound booking.
+- Flags missing or fake details (TEST, 0000, 12345).
+- Drafts the request to the client, in the same email as the packing list request if both are missing.
+- Skips Quiqup Collection inbounds.
+
+**KSA address**
+- One format: code, building and street, additional number, district, city.
+- Postal code kept at the end of Address 1 (Quiqdash can't save it on its own).
+- Works with English and Arabic Google results, including Arabic digits.
+- No national address on the order: Quiqi searches the address text and fills in the code (not tested yet).
+
+**Design**
+- Animated panel: pops in, cards slide in, Quiqi's face blinks, the minimised button bobs.
+- Loading state while a ticket or order loads, instead of "Not a known client".
+- Rounder panel corners.
+
+
 ## Features
 
 **On Freshdesk tickets (panel bottom right, and the toolbar popup)**
