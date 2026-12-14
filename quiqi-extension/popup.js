@@ -133,3 +133,11 @@ Hi team, can you please check our latest inbound? Thanks.`;
 };
 
 readCurrentTab();
+
+// On/off switch for the automatic packing list draft (draft-email.js). On unless turned off.
+chrome.storage.local.get("qqAutoDraft").then((s) => {
+  const box = $("autodraft");
+  if (!box) return;
+  box.checked = s.qqAutoDraft !== false;
+  box.onchange = () => chrome.storage.local.set({ qqAutoDraft: box.checked });
+});

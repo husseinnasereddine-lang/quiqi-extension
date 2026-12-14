@@ -25,8 +25,10 @@ const QQPacking = (() => {
   const TOTAL_WORD = /\btotal\b|\bgrand\b|\bsum\b/i;
   const LABEL = /^\s*(\d[\d,]*\s*(x\s*)?)?(grand\s+)?(total\s*)?(no\.?|number|qty|quantity|#)?\s*(of\s*)?(cartons?|ctns?|boxes|box|cases?|packages?|pkgs?|parcels?|pallets?|plts?|skids?)\b[^a-z]{0,12}(count|qty|total)?\s*[:=?]?\s*\d*[\d,]*\s*$/i;
   // The units column: "Qty", "Quantity", "Quantity - Total SKU's", "Units". Not "Pack Qty" or "Qty per carton".
-  const QTY_START = /^\s*(total\s*)?(qty|quantity|units?|pcs|pieces)\b/i;
-  const NOT_QTY = /pack|per\b|carton|ctn|box|case|pallet|price|value|weight/i;
+  // Also "Expected Qty", "Shipped Quantity", "Order Qty", "No. of units", "Packed Qty" (v0.14.5), "Qty Packed".
+  const QTY_START = /^\s*((total|packed|expected|shipped|ship|ordered|order|received|delivered|actual|inbound|item|sku)[\s_-]*)?(no\.?[\s_-]*of[\s_-]*)?(qty|quantity|units?|pcs|pieces)\b/i;
+  // "Pack Qty" / "Pack size" (units in one pack) is not the unit count; "Packed Qty" is.
+  const NOT_QTY = /\bpack\b|per\b|carton|ctn|box|case|pallet|price|value|weight/i;
   const QTY_WORD = { test: (h) => QTY_START.test(h) && !NOT_QTY.test(h) };
 
   // ---------- Zip (xlsx is a zip of XML files) ----------
@@ -196,7 +198,8 @@ const QQPacking = (() => {
           // An ID per row: count distinct boxes/pallets (a range "1-10" counts as 10).
           const ids = new Set();
           vals.forEach((v, i) => { const rg = ranges[i]; if (rg) for (let k = rg.from; k <= rg.to && k - rg.from < 100000; k++) ids.add(String(k)); else ids.add(String(v).toLowerCase()); });
-          found[kind].push({ n: ids.size, how: `distinct values in “${h}”`, rank: 2 });
+          // Ranked below a counted column ("Boxes: 50"): an ID can be a tracking number for the whole shipment (v0.14.6).
+          found[kind].push({ n: ids.size, how: `distinct values in “${h}”`, rank: ranges.some(Boolean) ? 2 : 3 });
         } else {
           const nums = vals.map(num).filter((x) => x !== null);
           // Every line saying 1 can mean one carton per SKU, or a default nobody changed: say so.
@@ -204,6 +207,12 @@ const QQPacking = (() => {
           if (nums.length) found[kind].push({ n: nums.reduce((a, b) => a + b, 0), how: `sum of “${h}”` + (allOnes ? `, 1 per SKU line` : ""), rank: 2 });
         }
       });
+      // No other quantity column: "Pack Qty" is the units (554837: Pack Qty 4800, Boxes 50) (v0.14.6).
+      if (res.units === null) {
+        const pc = header.findIndex((h) => /^\s*pack(ed)?[\s_-]*(qty|quantity)\s*$/i.test(String(h || "")));
+        const nums = pc >= 0 ? data.map((r) => num(r[pc])).filter((x) => x !== null) : [];
+        if (nums.length) { res.units = nums.reduce((a, b) => a + b, 0); res.unitsHow = `sum of “${header[pc]}”`; }
+      }
       // A "Total" row with a number under the quantity column.
       if (res.units === null) {
         const qc = header.findIndex((h) => QTY_WORD.test(String(h || "").trim()));
@@ -238,7 +247,10 @@ const QQPacking = (() => {
     if (/^ASN_/i.test(name)) return "ASN (sent by Quiqup)";
     if (/^Commercial_Invoice_/i.test(name)) return "Commercial invoice (sent by Quiqup)";
     if (/pack|\bPL\b|p\.l\.|packing/i.test(name)) return "Packing list";
-    return "Spreadsheet";
+    // Invoices are not packing lists: hidden (v0.14.4).
+    if (/invoice|commercial|proforma|\bbill\b|receipt/i.test(name)) return "Invoice";
+    // Any other spreadsheet is read as the client's packing list, so one with an unusual name isn't missed.
+    return "Packing list";
   }
 
   // ---------- Fetching the ticket's attachments ----------
@@ -266,7 +278,7 @@ const QQPacking = (() => {
     const name = a.name || "";
     const base = { name, role: role(name), size: a.size };
     // Only the client's packing list counts: Quiqup's own ASN sheet and commercial invoice are skipped.
-    if (/sent by Quiqup/.test(base.role)) return null;
+    if (/sent by Quiqup/.test(base.role) || base.role === "Invoice") return null;
     if (/\.(xlsx|xlsm|csv)$/i.test(name)) {
       if (a.size > MAX_BYTES) return { ...base, error: "too big to read (over 5 MB)" };
       try {
@@ -321,10 +333,15 @@ const QQPacking = (() => {
     if (st.status === "loading") filesHtml = '<div class="empty">Reading the attached files…</div>';
     else if (st.status === "error") filesHtml = `<div class="warn">Couldn't list the attachments: ${esc(st.error)}</div>`;
     else if (!st.files.length) {
-      filesHtml = '<div class="empty">No packing list attached to this ticket.</div>';
-      // Inbound booked without a packing list: offer a draft email to the client (never sent by Quiqi).
+      // Inbound booked without a packing list: Quiqi drafts the request to the client by itself and
+      // shows what it did as a note (never sent by Quiqi).
       const ib = typeof QQ !== "undefined" ? QQ.parseInbound(text) : null;
-      if (ib && typeof QQDraft !== "undefined") filesHtml += QQDraft.button(ib, ib.client);
+      filesHtml = '<div class="empty">No packing list attached to this ticket.</div>';
+      if (ib && typeof QQDraft !== "undefined") {
+        filesHtml = QQDraft.button(ib, ib.client);
+        // Drafts the reply by itself when the ticket opens (draft-email.js decides if it's safe).
+        if (st.status === "done") QQDraft.maybeAuto(ticketId, ib, ib.client, text);
+      }
     }
     else filesHtml = st.files.map(fileHtml).join("");
 
@@ -335,19 +352,22 @@ const QQPacking = (() => {
         ].join("<br>")}</span></div>`
       : "";
 
-    const tmpl = TEMPLATE ? "" : '<div class="muted">Template check: not set up yet (waiting for the packing list template). No email is sent to the client.</div>';
-    return `<h3>Packing list</h3><div class="card">${filesHtml}${textHtml}${tmpl}</div>`;
+    return `<h3>Packing list</h3><div class="card">${filesHtml}${textHtml}</div>`;
   }
 
   function fileHtml(f) {
     if (f.error) return `<div class="row"><span class="lbl">${esc(f.role)}</span><span class="val">${esc(f.name)}<br><span class="warn">${esc(f.error)}</span></span></div>`;
     const lines = f.sheets.filter((s) => s.boxes !== null || s.pallets !== null || s.units !== null || s.skuRows || f.sheets.length === 1).map((s) => {
       const name = f.sheets.length > 1 ? `<span class="muted-inline">Sheet ${esc(s.sheet)}:</span> ` : "";
-      const box = "Cartons: " + (s.boxes !== null ? `<b>${fmt(s.boxes)}</b> <span class="muted-inline">(${esc(s.boxHow)})</span>` : '<span class="warn">Not provided</span>');
-      const pal = "Pallets: " + (s.pallets !== null ? `<b>${fmt(s.pallets)}</b> <span class="muted-inline">(${esc(s.palletHow)})</span>` : '<span class="warn">Not provided</span>');
-      const units = s.units !== null ? `${fmt(s.units)} units` : "";
-      const skus = s.skuRows ? `${fmt(s.skuRows)} SKU lines` : "";
-      return `${name}${box}<br>${pal}${units || skus ? `<br><span class="muted-inline">${[skus, units].filter(Boolean).join(" · ")}</span>` : ""}`;
+      // Cartons and pallets: one "Not provided" line when neither is in the sheet (v0.14.4).
+      const counts = s.boxes === null && s.pallets === null
+        ? 'Cartons and pallets: <span class="warn">Not provided</span>'
+        : ["Cartons: " + (s.boxes !== null ? `<b>${fmt(s.boxes)}</b> <span class="muted-inline">(${esc(s.boxHow)})</span>` : '<span class="warn">Not provided</span>'),
+           "Pallets: " + (s.pallets !== null ? `<b>${fmt(s.pallets)}</b> <span class="muted-inline">(${esc(s.palletHow)})</span>` : '<span class="warn">Not provided</span>')].join("<br>");
+      // SKUs and units, always shown.
+      const skus = "SKUs: " + (s.skuRows ? `<b>${fmt(s.skuRows)}</b>` : '<span class="warn">Not found</span>');
+      const units = "Units: " + (s.units !== null ? `<b>${fmt(s.units)}</b>` : '<span class="warn">Not found</span>');
+      return `${name}${counts}<br>${skus} · ${units}`;
     });
     return `<div class="row"><span class="lbl">${esc(f.role)}</span><span class="val">${esc(f.name)}<br>${lines.join("<br>") || '<span class="warn">Nothing readable</span>'}</span></div>`;
   }

@@ -152,7 +152,7 @@
       } catch (e) { out = { ok: false, error: "Quiqi couldn't reach the page (" + (e.message || e) + "). Nothing was changed." }; }
       if (out && out.ok) {
         ps.textContent = "Saved ✓";
-        msg.innerHTML = `<div class="note">Address 1 was "${esc(out.old || "empty")}". The order page reloads to show the new address.</div>`;
+        msg.innerHTML = `<div class="note">Address 1 was "${esc(out.old || "empty")}". The order page reloads to show the change.</div>`;
         setTimeout(() => chrome.tabs.reload(tab.id), 1200);
       } else {
         ps.disabled = false; ps.textContent = "Save to Address 1";
@@ -183,7 +183,9 @@
     if (!res.ok) return { ok: false, error: "Google answered with an error (" + res.status + ").", searchUrl: url };
     const doc = new DOMParser().parseFromString(await res.text(), "text/html");
     const found = readAddress(toLines(doc), code);
-    if (found) return { ok: true, code, address: found.address, source: found.source };
+    // v0.15.3: Quiqdash's address save ignores a separate postal code (order 27992385: "postcode": null),
+    // so the postal code stays at the end of the address, after the city, and is saved with Address 1.
+    if (found) { const f = formatKsa(found.address, code); return { ok: true, code, address: f.postcode ? f.address + " " + f.postcode : f.address, source: found.source }; }
     return { ok: false, error: "Google didn't show an address for " + code + ".", searchUrl: url };
   }
 
@@ -201,7 +203,40 @@
     };
     if (doc.body) walk(doc.body);
     out.push(cur);
-    return out.map((s) => s.replace(/\s+/g, " ").trim()).filter(Boolean);
+    return out.map((s) => toLatinDigits(s).replace(/\s+/g, " ").trim()).filter(Boolean);
+  }
+
+  // Puts a Google address in the agreed order (v0.15):
+  //   JFRA8084، 8084 هشام بن حجيرة، 3316, AR Rayaan District, Jeddah
+  // = code، building and street، additional number, district, city. The 5-digit postal code is taken
+  // out (shown on its own line) and "Saudi Arabia" is dropped. After the code and after Arabic parts
+  // the separator is the Arabic comma "، ", otherwise ", ".
+  // Arabic-Indic (٠١٢) and Persian (۰۱۲) digits to 0-9, so Arabic results read the same as English ones.
+  function toLatinDigits(s) {
+    return String(s || "").replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) & 15));
+  }
+
+  function formatKsa(raw, code) {
+    const C = code.toUpperCase();
+    let postcode = "";
+    const parts = [];
+    for (let p of toLatinDigits(raw).split(/\s*[,،]\s*/)) {
+      p = p.trim();
+      if (!p || /^(saudi arabia|ksa|kingdom of saudi arabia|المملكة العربية السعودية|السعودية)$/i.test(p)) continue;
+      // The postal code: 5 digits, alone or at the end of a part ("Jeddah 23753").
+      // Also "الرمز البريدي 23753" and "23753 جدة" (postal code first, as Arabic results sometimes put it).
+      p = p.replace(/^(postal code|postcode|zip( code)?|الرمز البريدي|رمز بريدي)\s*:?\s*/i, "");
+      let m = p.match(/(?:^|\s)(\d{5})(?:-\d{4})?$/);
+      if (m) { if (!postcode) postcode = m[1]; p = p.slice(0, m.index).trim(); if (!p) continue; }
+      else if ((m = p.match(/^(\d{5})\s+(?=\D)/))) { if (!postcode) postcode = m[1]; p = p.slice(m[0].length).trim(); }
+      if (p.toUpperCase() === C) continue; // the code goes first, once
+      if (!parts.some((x) => x.toLowerCase() === p.toLowerCase())) parts.push(p);
+    }
+    const all = [code.toUpperCase(), ...parts];
+    const arabic = /[؀-ۿ]/;
+    let address = "";
+    all.forEach((p, i) => { address += p + (i === all.length - 1 ? "" : i === 0 || arabic.test(p) ? "، " : ", "); });
+    return { address, postcode };
   }
 
   function readAddress(lines, code) {
@@ -209,7 +244,7 @@
     const clean = (s) => s.replace(/\s*Read more\s*$/i, "").replace(/\s+/g, " ").replace(/[.\s]+$/, "").trim();
     // 1. Google's own map card: "Map results", a title line (a street, or just the code), then the
     //    address line with the postal code. The code may be in either line.
-    const mi = lines.findIndex((l) => /^Map results$/i.test(l));
+    const mi = lines.findIndex((l) => /^(Map results|نتائج الخريطة)$/i.test(l));
     if (mi >= 0) {
       const end = Math.min(mi + 7, lines.length);
       let k = -1;

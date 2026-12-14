@@ -65,6 +65,8 @@
     const wrap = shadow.getElementById("wrap");
     const res = result || QQRender.html(lastText);
     if (collapsed) {
+      // Still read the packing list while minimised, so the automatic draft (draft-email.js) runs.
+      packingMarkup();
       const n = res.clients.length;
       wrap.innerHTML = `<div class="mini" title="Quiqi: click to open">•ᴗ•${n ? `<span class="badge">${n}</span>` : ""}</div>`;
       wrap.firstElementChild.onclick = () => { collapsed = false; QQRender.saveCollapsed(false); render(); };
@@ -105,6 +107,8 @@
 
   function scan() {
     if (!TICKET_URL.test(location.pathname)) {
+      // Left the ticket: opening it again drafts the packing list request again if still needed.
+      if (typeof QQDraft !== "undefined") QQDraft.reset();
       if (host) { host.remove(); host = null; lastText = ""; }
       return;
     }

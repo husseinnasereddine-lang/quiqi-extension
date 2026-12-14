@@ -20,6 +20,9 @@ const QQRender = (() => {
     .qq .lbl { color: #8a7fa8; width: 96px; flex: none; }
     .qq .val { word-break: break-word; }
     .qq .warn { color: #b42318; }
+    .qq .note { background: #fff8e1; border: 1px solid #f3dc9b; color: #6b4e00; border-radius: 10px; padding: 7px 10px; margin-top: 6px; font-size: 12px; line-height: 1.4; }
+    .qq .note.ok { background: #e9f8ef; border-color: #a9e0bf; color: #1d6b3a; }
+    .qq .note.bad { background: #fdecec; border-color: #f3b8b8; color: #a01f17; }
     .qq .via { font-size: 11px; color: #8a7fa8; margin-top: 6px; }
     .qq a { color: #5b2bb5; text-decoration: none; font-weight: 600; }
     .qq a:hover { text-decoration: underline; }

@@ -21,6 +21,7 @@
     button.b { border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 600; cursor: pointer; font-size: 12.5px; }
     #go { background: #5b2bb5; color: #fff; flex: 1; }
     #demo { background: #ece6f8; color: #5b2bb5; }
+    .auto { display: flex; gap: 6px; align-items: center; margin-top: 12px; font-size: 12px; color: #5b2bb5; cursor: pointer; }
     .foot { font-size: 10.5px; color: #8a7fa8; margin-top: 10px; }
   </style>
 </head>
@@ -42,6 +43,7 @@
         <button class="b" id="demo" title="Fill in a made-up example email">Try an example</button>
       </div>
     </details>
+    <label class="auto" title="On an Inbound Booked ticket with no packing list, Quiqi opens a reply to the client by itself when you open the ticket. It never sends: you check it and click Send."><input type="checkbox" id="autodraft"> Draft the packing list request automatically</label>
     <div class="foot" id="foot"></div>
   </div>
   <script src="data.js"></script>
