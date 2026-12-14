@@ -338,7 +338,7 @@ const QQPacking = (() => {
     const needs = { packing: noFiles, gate: badGate };
 
     let filesHtml;
-    if (st.status === "loading") filesHtml = '<div class="empty">Reading the attached files…</div>';
+    if (st.status === "loading") filesHtml = QQRender.loadingHtml("Reading the attached files");
     else if (st.status === "error") filesHtml = `<div class="warn">Couldn't list the attachments: ${esc(st.error)}</div>`;
     else if (!st.files.length) {
       // Inbound booked without a packing list: Quiqi drafts the request to the client by itself and

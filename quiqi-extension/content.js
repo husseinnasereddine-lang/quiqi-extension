@@ -4,6 +4,11 @@
 (() => {
   const TICKET_URL = /\/(a\/)?tickets\/\d+/;
   let host, shadow, body, collapsed = false, lastText = "", timer = null;
+  // v0.18: the entrance animation plays only when the panel (or the mini button) first appears, not
+  // on every redraw; and for the first seconds on a ticket, "not a known client" waits while
+  // Freshdesk is still loading the ticket.
+  let lastMode = "", ticketId = "", openedAt = 0, settleTimer = null;
+  const SETTLE_MS = 5000;
   // Stay minimised if the user minimised Quiqi on another page.
   QQRender.rememberCollapsed((v) => { if (v !== collapsed) { collapsed = v; if (host) render(); } });
 
@@ -68,7 +73,8 @@
       // Still read the packing list while minimised, so the automatic draft (draft-email.js) runs.
       packingMarkup();
       const n = res.clients.length;
-      wrap.innerHTML = `<div class="mini" title="Quiqi: click to open">•ᴗ•${n ? `<span class="badge">${n}</span>` : ""}</div>`;
+      wrap.innerHTML = `<div class="mini${lastMode !== "mini" ? " enter" : ""}" title="Quiqi: click to open"><span class="eyes">•ᴗ•</span>${n ? `<span class="badge">${n}</span>` : ""}</div>`;
+      lastMode = "mini";
       wrap.firstElementChild.onclick = () => { collapsed = false; QQRender.saveCollapsed(false); render(); };
       return;
     }
@@ -80,19 +86,24 @@
       shadow.querySelectorAll("details.cc").forEach((d, i) => { if (openCc[i]) d.open = true; });
       const b = shadow.querySelector(".body"); if (b) b.scrollTop = scroll;
     }, 0);
-    const mood = res.clients.length ? "•ᴗ•" : "•_•";
-    const sub = res.clients.length ? `Found ${res.clients.length === 1 ? "the client" : res.clients.length + " possible clients"}` : "Who's this? Not a known client";
+    // Still loading the ticket: show a loading state instead of "not a known client" for a few seconds.
+    const settling = !res.clients.length && !result && Date.now() - openedAt < SETTLE_MS;
+    if (settling) { clearTimeout(settleTimer); settleTimer = setTimeout(() => { if (host) render(); }, SETTLE_MS - (Date.now() - openedAt) + 50); }
+    const mood = res.clients.length ? "•ᴗ•" : settling ? "•ᴗ•" : "•_•";
+    const sub = res.clients.length ? `Found ${res.clients.length === 1 ? "the client" : res.clients.length + " possible clients"}` : settling ? "Reading this ticket…" : "Who's this? Not a known client";
+    const enter = lastMode !== "panel";
+    lastMode = "panel";
     wrap.innerHTML = `
-      <div class="panel">
+      <div class="panel${enter ? " enter" : ""}">
         <div class="head" id="head">
-          <div class="face">${mood}</div>
+          <div class="face${settling ? " busy" : ""}"><span class="eyes">${mood}</span></div>
           <div><div class="title">Quiqi</div><div class="sub">${sub}</div></div>
           <div class="btns">
             <button class="btn" id="sel" title="Scan only the text you have selected">Scan selection</button>
             <button class="btn" id="min" title="Minimise">–</button>
           </div>
         </div>
-        <div class="body">${res.markup}${packingMarkup()}</div>
+        <div class="body${enter ? " enter" : ""}">${settling ? `<div class="qq">${QQRender.loadingHtml("Reading this ticket")}</div>` : res.markup + packingMarkup()}</div>
         <div class="foot">Demo · client data snapshot ${QQ_DATA.snapshot} · UAE fulfilment only</div>
       </div>`;
     QQRender.wireCopy(shadow);
@@ -109,9 +120,11 @@
     if (!TICKET_URL.test(location.pathname)) {
       // Left the ticket: opening it again drafts the packing list request again if still needed.
       if (typeof QQDraft !== "undefined") QQDraft.reset();
-      if (host) { host.remove(); host = null; lastText = ""; }
+      if (host) { host.remove(); host = null; lastText = ""; lastMode = ""; ticketId = ""; }
       return;
     }
+    const id = (location.pathname.match(/tickets\/(\d+)/) || [])[1] || "";
+    if (id !== ticketId) { ticketId = id; openedAt = Date.now(); }
     const text = ticketText();
     if (!host) { lastText = text; build(); return; }
     if (text !== lastText) { lastText = text; render(); }

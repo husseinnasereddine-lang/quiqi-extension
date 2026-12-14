@@ -11,9 +11,10 @@ $("foot").textContent = `Demo · client data snapshot ${QQ_DATA.snapshot} · ${Q
 function show(text, sourceLabel) {
   const res = QQRender.html(text);
   $("out").innerHTML = res.markup;
+  $("out").className = "enter";
   QQRender.wireCopy($("out"));
   $("src").textContent = sourceLabel || "";
-  $("face").textContent = res.clients.length ? "^ᴗ^" : "•_•";
+  face(res.clients.length ? "^ᴗ^" : "•_•");
   $("sub").textContent = res.clients.length
     ? `Found ${res.clients.length === 1 ? "the client" : res.clients.length + " possible clients"}`
     : "No known client on this page";
@@ -22,15 +23,23 @@ function show(text, sourceLabel) {
 function showOrder(order) {
   const res = QQRender.orderHtml(order);
   $("out").innerHTML = res.markup;
+  $("out").className = "enter";
   QQRender.wireCopy($("out"));
   $("src").textContent = `Read Quiqdash order ${order.id}`;
-  $("face").textContent = "^ᴗ^";
+  face("^ᴗ^");
   $("sub").textContent = res.client ? "Found the client (fulfilment)" : "Found the client of this order";
 }
 
+// The face in the header, with blinking eyes; "busy" makes them look around while reading.
+function face(mood, busy) {
+  $("face").innerHTML = `<span class="eyes">${QQRender.esc(mood)}</span>`;
+  $("face").classList.toggle("busy", !!busy);
+}
+
 function showMessage(msg) {
+  $("out").className = "";
   $("out").innerHTML = `<div class="loading">${QQRender.esc(msg)}</div>`;
-  $("face").textContent = "•_•";
+  face("•_•");
   $("sub").textContent = "Couldn't read this page";
 }
 
@@ -56,7 +65,9 @@ function grabPageText() {
 }
 
 async function readCurrentTab() {
-  $("out").innerHTML = '<div class="loading">Looking for the client…</div>';
+  $("out").className = "";
+  $("out").innerHTML = `<div class="qq">${QQRender.loadingHtml("Looking for the client")}</div>`;
+  face("•ᴗ•", true);
   $("sub").textContent = "Reading this page…";
   let tab, host = "";
   try {
@@ -72,7 +83,10 @@ async function readCurrentTab() {
   // Quiqdash order page: the client isn't in the page text, so ask Quiqi's order panel for it.
   if (host === "business-ae-beta.quiqup.com" && /^\/order\/\d+/.test(new URL(tab.url).pathname)) {
     let order = null;
-    try { order = await chrome.tabs.sendMessage(tab.id, { type: "quiqi-get-order" }); } catch (e) { /* panel not loaded */ }
+    for (let i = 0; i < 8 && !(order && order.id); i++) {
+      if (i) await new Promise((r) => setTimeout(r, 500));
+      try { order = await chrome.tabs.sendMessage(tab.id, { type: "quiqi-get-order" }); } catch (e) { /* panel not loaded yet */ }
+    }
     if (order && order.id) return showOrder(order);
     return showMessage("Quiqi hasn't read this order yet. Reload the order page, then click Quiqi again.");
   }
@@ -114,7 +128,7 @@ async function readCurrentTab() {
     $("out").innerHTML = `<div class="loading">Couldn't read <b>${QQRender.esc(host)}</b>.<br><br>
       Try: reload Quiqi in chrome://extensions, then reload this tab and click Quiqi again.<br><br>
       <span style="font-size:11px">Details for Claude: ${QQRender.esc(errors.join(" | ") || "page had no text")}</span></div>`;
-    $("face").textContent = "•_•";
+    face("•_•");
     $("sub").textContent = "Couldn't read this page";
     return;
   }

@@ -23,11 +23,26 @@
     #demo { background: #ece6f8; color: #5b2bb5; }
     .auto { display: flex; gap: 6px; align-items: center; margin-top: 12px; font-size: 12px; color: #5b2bb5; cursor: pointer; }
     .foot { font-size: 10.5px; color: #8a7fa8; margin-top: 10px; }
+    /* v0.18 motion */
+    .head { background-size: 220% 220%; animation: qqGrad 9s ease-in-out infinite; }
+    @keyframes qqGrad { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+    .face { transition: transform .25s cubic-bezier(.3,1.6,.5,1); animation: qqFaceIn .45s cubic-bezier(.2,.9,.3,1.4); }
+    .head:hover .face { transform: rotate(-8deg) scale(1.06); }
+    @keyframes qqFaceIn { from { transform: scale(.4) rotate(-25deg); opacity: 0; } to { transform: none; opacity: 1; } }
+    .eyes { display: inline-block; animation: qqBlink 5s infinite; transform-origin: 50% 55%; }
+    @keyframes qqBlink { 0%, 91%, 100% { transform: none; } 93% { transform: scaleY(.12); } 95% { transform: none; } 97% { transform: scaleY(.12); } 99% { transform: none; } }
+    .face.busy .eyes { animation: qqLook 1.6s ease-in-out infinite; }
+    @keyframes qqLook { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+    .rescan { transition: background .15s, transform .1s; } .rescan:active { transform: scale(.92); }
+    .rescan:hover { background: rgba(255,255,255,.3); }
+    button.b { transition: transform .1s, filter .15s; } button.b:active { transform: scale(.95); } button.b:hover { filter: brightness(1.08); }
+    .manual[open] .actions, .manual[open] textarea { animation: qqUp .3s ease-out both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   </style>
 </head>
 <body>
   <div class="head">
-    <div class="face" id="face">•ᴗ•</div>
+    <div class="face busy" id="face"><span class="eyes">•ᴗ•</span></div>
     <div><div class="title">Quiqi</div><div class="sub" id="sub">Reading this page…</div></div>
     <button class="rescan" id="rescan" title="Read the page again">↻ Re-scan</button>
   </div>

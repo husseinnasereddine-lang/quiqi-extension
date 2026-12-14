@@ -9,7 +9,9 @@
 
   const css = document.createElement("style");
   css.textContent = `
-    #ksa .card { background: #fff; border: 1px solid #ddd3f2; border-radius: 14px; padding: 10px 12px; margin-top: 10px; }
+    #ksa .card { background: #fff; border: 1px solid #ddd3f2; border-radius: 14px; padding: 10px 12px; margin-top: 10px; animation: qqUp .42s cubic-bezier(.2,.85,.3,1.15) both; }
+    #ksa .addr { animation: qqUp .35s ease-out both; }
+    #ksa button { transition: transform .1s, filter .15s; } #ksa button:active:not(:disabled) { transform: scale(.94); } #ksa button:hover:not(:disabled) { filter: brightness(1.08); }
     #ksa .h { font-weight: 700; font-size: 12px; color: #5b2bb5; text-transform: uppercase; letter-spacing: .04em; }
     #ksa .who { font-size: 12px; color: #8a7fa8; margin-top: 2px; }
     #ksa .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }

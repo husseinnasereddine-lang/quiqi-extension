@@ -6,7 +6,7 @@
   if (chrome.extension && chrome.extension.inIncognitoContext) return;
 
   const ORDER_URL = /^\/order\/(\d+)/;
-  let host, shadow, order = null, collapsed = false;
+  let host, shadow, order = null, collapsed = false, lastMode = ""; // lastMode: entrance plays once (v0.18)
   // Stay minimised if the user minimised Quiqi on another page.
   QQRender.rememberCollapsed((v) => { if (v !== collapsed) { collapsed = v; if (host) render(); } });
 
@@ -41,25 +41,28 @@
   }
 
   function hide() {
-    if (host) { host.remove(); host = null; }
+    if (host) { host.remove(); host = null; lastMode = ""; }
   }
 
   function render() {
     const wrap = shadow.getElementById("wrap");
     if (collapsed) {
-      wrap.innerHTML = `<div class="mini" title="Quiqi: click to open">•ᴗ•<span class="badge">1</span></div>`;
+      wrap.innerHTML = `<div class="mini${lastMode !== "mini" ? " enter" : ""}" title="Quiqi: click to open"><span class="eyes">•ᴗ•</span><span class="badge">1</span></div>`;
+      lastMode = "mini";
       wrap.firstElementChild.onclick = () => { collapsed = false; QQRender.saveCollapsed(false); render(); };
       return;
     }
     const res = QQRender.orderHtml(order);
+    const enter = lastMode !== "panel";
+    lastMode = "panel";
     wrap.innerHTML = `
-      <div class="panel">
+      <div class="panel${enter ? " enter" : ""}">
         <div class="head">
-          <div class="face">•ᴗ•</div>
+          <div class="face"><span class="eyes">•ᴗ•</span></div>
           <div><div class="title">Quiqi</div><div class="sub">Order ${QQRender.esc(order.id)}</div></div>
           <div class="btns"><button class="btn" id="min" title="Minimise">–</button></div>
         </div>
-        <div class="body">${res.markup}</div>
+        <div class="body${enter ? " enter" : ""}">${res.markup}</div>
         <div class="foot">Demo · ${res.client ? "fulfilment client details from the " + QQ_DATA.snapshot + " snapshot · " : ""}AM, cutoff and linehaul from Salesforce, ${typeof QQ_CUTOFFS !== "undefined" ? QQ_CUTOFFS.snapshot : ""} snapshot</div>
       </div>`;
     QQRender.wireCopy(shadow);

@@ -69,15 +69,44 @@ const QQRender = (() => {
     .qq details.cc .grp .mini-copy { text-transform: none; letter-spacing: 0; }
     .qq details.cc .em { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; word-break: break-all; }
     .qq details.cc .tag-s { font-size: 10px; color: #8a7fa8; white-space: nowrap; }
+
+    /* v0.18 motion. Entrance plays only when the panel first opens (.enter), not on every redraw. */
+    .qq .card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s; }
+    .qq .card:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(91,43,181,.10); border-color: #ddd0f7; }
+    .enter .qq > *, .qq.enter > * { animation: qqUp .42s cubic-bezier(.2,.85,.3,1.15) both; }
+    .enter .qq > :nth-child(2) { animation-delay: .05s; } .enter .qq > :nth-child(3) { animation-delay: .1s; }
+    .enter .qq > :nth-child(4) { animation-delay: .15s; } .enter .qq > :nth-child(5) { animation-delay: .2s; }
+    .enter .qq > :nth-child(6) { animation-delay: .25s; } .enter .qq > :nth-child(n+7) { animation-delay: .3s; }
+    @keyframes qqUp { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+    .qq .note { position: relative; overflow: hidden; }
+    .qq .note:not(.ok):not(.bad)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); background-size: 250% 100%; animation: qqShine 2.2s ease-in-out infinite; }
+    .qq .note.ok { animation: qqGlow 1.2s ease-out 1; }
+    @keyframes qqShine { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+    @keyframes qqGlow { 0% { box-shadow: 0 0 0 0 rgba(29,107,58,.35); } 100% { box-shadow: 0 0 0 10px rgba(29,107,58,0); } }
+    .qq .act, .qq .mini-copy, .qq .chip .copy { transition: transform .1s ease, background .15s; }
+    .qq .act:active, .qq .mini-copy:active, .qq .chip .copy:active { transform: scale(.93); }
+    .qq .act.primary:not([disabled]):hover { background: #6a37c9; }
+    .qq details.cc summary::before { display: inline-block; transition: transform .2s; }
+    .qq details.cc[open] > :not(summary) { animation: qqUp .25s ease-out both; }
+    .qq .loadbox { padding: 6px 0 4px; }
+    .qq .loadmsg { color: #8a7fa8; font-size: 12px; margin-bottom: 8px; }
+    .qq .dots::after { content: ""; display: inline-block; width: 1.2em; text-align: left; animation: qqDots 1.2s steps(4, end) infinite; }
+    @keyframes qqDots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75%, 100% { content: "..."; } }
+    .qq .skel { display: grid; gap: 7px; }
+    .qq .skel i { display: block; height: 10px; border-radius: 6px; background: linear-gradient(90deg, #ece6f8 0%, #f8f5ff 45%, #ece6f8 90%); background-size: 220% 100%; animation: qqShim 1.25s linear infinite; }
+    .qq .skel i:nth-child(1) { width: 92%; } .qq .skel i:nth-child(2) { width: 74%; } .qq .skel i:nth-child(3) { width: 56%; }
+    @keyframes qqShim { from { background-position: 220% 0; } to { background-position: -220% 0; } }
+    @media (prefers-reduced-motion: reduce) { .qq *, .qq *::before, .qq *::after { animation: none !important; transition: none !important; } }
   `;
 
   // The floating panel (Freshdesk tickets and Quiqdash orders).
   const PANEL_STYLES = `
     .panel { width: 330px; max-height: 70vh; display: flex; flex-direction: column; background: #f7f4fd; border-radius: 18px;
              box-shadow: 0 12px 32px rgba(43,35,64,.22), 0 0 0 1px rgba(91,43,181,.12); overflow: hidden;
-             font: 13px -apple-system, "Segoe UI", Roboto, Arial, sans-serif; animation: pop .25s ease-out; }
-    @keyframes pop { from { transform: translateY(12px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
-    .head { background: linear-gradient(135deg, #5b2bb5, #7c4ddb); color: #fff; padding: 10px 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+             font: 13px -apple-system, "Segoe UI", Roboto, Arial, sans-serif; transform-origin: bottom right; }
+    .panel.enter { animation: pop .45s cubic-bezier(.2,.9,.3,1.25); }
+    @keyframes pop { from { transform: translateY(18px) scale(.6); opacity: 0; border-radius: 26px; } to { transform: none; opacity: 1; } }
+    .head { background: linear-gradient(135deg, #5b2bb5, #7c4ddb); background-size: 220% 220%; animation: qqGrad 9s ease-in-out infinite; color: #fff; padding: 10px 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
     .face { width: 34px; height: 34px; border-radius: 10px; background: #fff; color: #5b2bb5; display: grid; place-items: center;
             font: 700 13px ui-monospace, Consolas, monospace; box-shadow: inset 0 -3px 0 #e4d8fb; flex: none; }
     .title { font-weight: 700; font-size: 14px; }
@@ -85,11 +114,25 @@ const QQRender = (() => {
     .btns { margin-left: auto; display: flex; gap: 4px; }
     .btn { background: rgba(255,255,255,.18); border: 0; color: #fff; border-radius: 8px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
     .btn:hover { background: rgba(255,255,255,.3); }
+    .btn { transition: background .15s, transform .1s; } .btn:active { transform: scale(.9); }
+    @keyframes qqGrad { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+    .eyes { display: inline-block; animation: qqBlink 5s infinite; transform-origin: 50% 55%; }
+    @keyframes qqBlink { 0%, 91%, 100% { transform: none; } 93% { transform: scaleY(.12); } 95% { transform: none; } 97% { transform: scaleY(.12); } 99% { transform: none; } }
+    .face { transition: transform .25s cubic-bezier(.3,1.6,.5,1); } .head:hover .face { transform: rotate(-8deg) scale(1.06); }
+    .face.busy .eyes { animation: qqLook 1.6s ease-in-out infinite; }
+    @keyframes qqLook { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
     .body { padding: 2px 12px 10px; overflow: auto; }
     .foot { font-size: 10.5px; color: #8a7fa8; padding: 6px 12px 9px; border-top: 1px solid #ece6f8; background: #fbfaff; }
     .mini { width: 52px; height: 52px; border-radius: 16px; background: linear-gradient(135deg, #5b2bb5, #7c4ddb); color: #fff;
             display: grid; place-items: center; cursor: pointer; box-shadow: 0 8px 22px rgba(43,35,64,.3);
-            font: 700 14px ui-monospace, Consolas, monospace; position: relative; }
+            font: 700 14px ui-monospace, Consolas, monospace; position: relative; animation: qqBob 3.2s ease-in-out infinite; transition: filter .15s; }
+    .mini.enter { animation: qqMiniIn .4s cubic-bezier(.2,.9,.3,1.4), qqBob 3.2s ease-in-out .4s infinite; }
+    .mini:hover { filter: brightness(1.12); animation-play-state: paused; }
+    @keyframes qqBob { 0%, 100% { transform: translateY(0); box-shadow: 0 8px 22px rgba(43,35,64,.3); } 50% { transform: translateY(-4px); box-shadow: 0 14px 26px rgba(43,35,64,.22); } }
+    @keyframes qqMiniIn { from { transform: scale(.3) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
+    .badge { animation: qqBadge .5s cubic-bezier(.3,1.8,.5,1) both; }
+    @keyframes qqBadge { from { transform: scale(0); } to { transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .panel, .panel *, .mini, .mini *, .eyes, .head, .face { animation: none !important; transition: none !important; } }
     .badge { position: absolute; top: -5px; right: -5px; background: #ff6b8b; color: #fff; border-radius: 999px; font: 700 10.5px Arial; padding: 2px 6px; }
   `;
 
@@ -334,5 +377,8 @@ const QQRender = (() => {
     try { chrome.storage.local.set({ qqCollapsed: !!v }); } catch (e) { /* Quiqi was reloaded: ignore */ }
   }
 
-  return { STYLES, PANEL_STYLES, rememberCollapsed, saveCollapsed, html, orderHtml, wireCopy, esc, TRACKER_COLUMNS };
+  // Loading state (v0.18): a message with animated dots over shimmering skeleton lines.
+  const loadingHtml = (msg) => `<div class="loadbox"><div class="loadmsg">${esc(msg)}<span class="dots"></span></div><div class="skel"><i></i><i></i><i></i></div></div>`;
+
+  return { STYLES, PANEL_STYLES, loadingHtml, rememberCollapsed, saveCollapsed, html, orderHtml, wireCopy, esc, TRACKER_COLUMNS };
 })();
