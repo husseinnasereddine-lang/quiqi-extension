@@ -146,6 +146,57 @@ async function fillReplyFields(cc, html) {
 }
 }
 
+// "Message courier" (courier-qd.js): opens a new Freshchat conversation in a new tab and runs
+// courier-fc.js there, which fills in the courier, the RIDER number and the template. It never sends.
+const FRESHCHAT_NEW = "https://quiqup-org.myfreshworks.com/crm/messaging/a/847352403048532/inbox/0/0/conversation-new";
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || msg.type !== "qq-message-courier") return;
+  (async () => {
+    const job = { phone: String(msg.phone || ""), template: String(msg.template || ""), values: (Array.isArray(msg.values) ? msg.values : []).map(String) };
+    if (!job.phone || !job.template) return { ok: false, error: "The courier's phone or the template is missing." };
+    // [test] // Automatic sending is for test mode only: never to any number but the tester's own.
+    // [test] if (msg.autoSend) {
+      // [test] const t = (await chrome.storage.local.get("qqCourierTest")).qqCourierTest;
+      // [test] if (!t || t.until < Date.now() || t.phone !== job.phone.replace(/\D/g, "")) return { ok: false, error: "Test mode is off now. Close this and try again." };
+      // [test] job.autoSend = true;
+    // [test] }
+    // The tab loaded ahead of time while the agent was choosing the message, if it's still there.
+    let tab = null;
+    try { const t = msg.tabId && (await chrome.tabs.get(msg.tabId)); if (t && String(t.url || t.pendingUrl || "").startsWith(FRESHCHAT_NEW)) tab = t; } catch (e) { /* closed */ }
+    const ready = !!tab;
+    if (!tab) tab = await chrome.tabs.create({ url: FRESHCHAT_NEW, active: true });
+    // Cover the page as soon as it exists, so the agent doesn't see it being filled in.
+    for (let i = 0; i < 40; i++) {
+      try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", injectImmediately: true, files: ["courier-cover.js"] }); break; }
+      catch (e) { await new Promise((r) => setTimeout(r, 100)); } // the tab hasn't reached Freshchat yet
+    }
+    if (ready) { await chrome.tabs.update(tab.id, { active: true }); await chrome.windows.update(tab.windowId, { focused: true }); }
+    // Don't wait for the whole page: courier-fc.js starts as soon as Freshchat's contact box is there.
+    let now = await chrome.tabs.get(tab.id);
+    if (!String(now.url || "").startsWith("https://quiqup-org.myfreshworks.com/crm/messaging/")) { await waitForLoad(tab.id); now = await chrome.tabs.get(tab.id); }
+    if (!String(now.url || "").startsWith("https://quiqup-org.myfreshworks.com/crm/messaging/")) return { ok: false, error: "Sign in to Freshchat in the tab that opened, then try again." };
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", files: ["courier-cover.js", "courier-fc.js"] });
+    const [out] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: (j) => window.__quiqiCourier(j), args: [job] });
+    return (out && out.result) || { ok: false, error: "Couldn't fill in the message." };
+  })().then(reply, (e) => reply({ ok: false, error: e.message || String(e) }));
+  return true;
+});
+
+// While the courier popup is open on the order page, Freshchat loads in a background tab, so it's ready
+// when the agent clicks Send. If the popup is closed without sending (or the order page is), so is the tab.
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "qq-courier-preload") return;
+  let tabId = null, keep = false, gone = false;
+  const drop = () => { if (tabId && !keep) chrome.tabs.remove(tabId).catch(() => {}); };
+  port.onMessage.addListener((m) => { if (m && m.keep) keep = true; });
+  port.onDisconnect.addListener(() => { gone = true; drop(); });
+  const from = port.sender && port.sender.tab;
+  chrome.tabs.create({ url: FRESHCHAT_NEW, active: false, ...(from ? { index: from.index + 1, windowId: from.windowId } : {}) }).then((t) => {
+    tabId = t.id;
+    if (gone) drop(); else port.postMessage({ tabId });
+  }).catch(() => {});
+});
+
 async function openAsClient(email) {
   if (!email) return { ok: false, error: "No Quiqdash login email for this client." };
 

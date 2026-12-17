@@ -22,7 +22,17 @@ function show(text, sourceLabel) {
 
 function showOrder(order) {
   const res = QQRender.orderHtml(order);
-  $("out").innerHTML = res.markup;
+  // "Message courier" (courier-qd.js), under the client card: its popup opens on the order page itself.
+  $("out").innerHTML = res.markup + `<div class="qq">${QQRender.courierButton("courierGo")}<div class="muted warn" id="courierMsg"></div></div>`;
+  $("courierGo").onclick = async () => {
+    let r = null;
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      r = await chrome.tabs.sendMessage(tab.id, { type: "quiqi-open-courier" });
+    } catch (e) { /* handled below */ }
+    if (r && r.ok) window.close();
+    else $("courierMsg").textContent = "Reload the order page, then try again.";
+  };
   $("out").className = "enter";
   QQRender.wireCopy($("out"));
   $("src").textContent = `Read Quiqdash order ${order.id}`;
@@ -155,3 +165,30 @@ chrome.storage.local.get("qqAutoDraft").then((s) => {
   box.checked = s.qqAutoDraft !== false;
   box.onchange = () => chrome.storage.local.set({ qqAutoDraft: box.checked });
 });
+
+// [test] // Courier test mode: courier messages go to the tester's own number and are sent automatically
+// [test] // (courier-qd.js, background.js and courier-fc.js read it). Off by default; ends after 1 hour.
+// [test] (async () => {
+  // [test] const KEY = "qqCourierTest";
+  // [test] let on = null;
+  // [test] const draw = () => {
+    // [test] $("testSum").textContent = "Courier test mode: " + (on ? "ON → +" + on.phone : "off");
+    // [test] $("testSum").style.color = on ? "#b45f00" : "";
+    // [test] $("testGo").textContent = on ? "Turn off" : "Turn on";
+    // [test] $("testPhone").disabled = !!on;
+    // [test] if (on) { $("testPhone").value = "+" + on.phone; $("testBox").open = true; }
+  // [test] };
+  // [test] const saved = (await chrome.storage.local.get(KEY))[KEY];
+  // [test] if (saved && saved.until > Date.now()) on = saved;
+  // [test] draw();
+  // [test] $("testGo").onclick = async () => {
+    // [test] $("testMsg").textContent = "";
+    // [test] if (on) { await chrome.storage.local.remove(KEY); on = null; draw(); return; }
+    // [test] // 05… and 00971… become 971…
+    // [test] const phone = $("testPhone").value.replace(/\D/g, "").replace(/^00/, "").replace(/^0(5\d{8})$/, "971$1");
+    // [test] if (!/^[1-9]\d{9,14}$/.test(phone)) { $("testMsg").textContent = "Type your full number, for example +971501234567."; return; }
+    // [test] on = { phone, until: Date.now() + 3600000 };
+    // [test] await chrome.storage.local.set({ [KEY]: on });
+    // [test] draw();
+  // [test] };
+// [test] })();

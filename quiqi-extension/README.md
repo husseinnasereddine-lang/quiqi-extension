@@ -2,7 +2,7 @@
 
 This folder is the Chrome extension itself. It's the folder you choose in **Load unpacked**. For a short overview of what Quiqi does for Last Mile, Fulfilment and KSA, see the [main README](../README.md). This page goes into more detail: what each feature does, how it gets its data, and what to do when something doesn't work.
 
-**Version 0.18.1** · Quiqi never sends an email, and it changes an order only when you click **Save to Address 1**.
+**Version 0.20.1** · Quiqi never sends an email or a WhatsApp message, and it changes an order only when you click **Save to Address 1**.
 
 ---
 
@@ -126,6 +126,19 @@ Open `business-ae-beta.quiqup.com/order/<id>` and the panel shows the order's cl
 
 **How it reads the order:** Quiqdash loads the order's details in the background. `qd-hook.js` watches that answer and takes the account ID, brand name, the name and email of the person who placed the order, and the receiver's address (used only for KSA). It changes nothing on the page.
 
+### Message courier
+
+The **Message courier** button is under the client card, in the panel and in the toolbar popup. The courier's details are only on the order's Ops page, so from the normal order page the button goes there first.
+
+1. Pick one of the 8 WhatsApp templates of the RIDER number (+97148714199). Quiqi fills in the order number, customer and address.
+2. Add what's missing, such as the reason, and click **Send**. Freshchat opens behind a "Getting your message ready" cover while Quiqi fills in the message. This takes about 4 seconds, or about 8 if Freshchat is still loading.
+3. Check the message and click **Send** in Freshchat. **Nothing goes out until you do.**
+
+- **Conversation properties:** Resolved, Rider, Need Help, Customer Support, Medium, with you as the agent. After you send, Quiqi checks them and clicks **Update** if Freshchat didn't keep them.
+- **The extra Freshchat tab:** it opens in the background with the popup to save time, and closes if you close the popup without sending.
+- **Finding the courier:** by phone number, so the name in Freshchat can be different. The courier must already be a Freshchat contact.
+- **If a template changes in WhatsApp,** Quiqi stops and says so. Update `TEMPLATES` in `courier-qd.js`.
+
 ---
 
 ## KSA receiver address (toolbar popup)
@@ -183,7 +196,10 @@ These files contain client contact details. **Keep them inside Quiqup.**
 | `packing.js` | Packing list reader (`.xlsx` and `.csv`) |
 | `draft-email.js` | Automatic request emails and the flying popup |
 | `ksa-popup.js` | KSA address search, reverse search, format and save |
-| `background.js` | Open as client, packing list file downloads, and filling in the reply draft |
+| `courier-qd.js` | Message courier on the order page: button, popup and the list of templates |
+| `courier-fc.js` | Message courier in Freshchat: fills in the message, and checks the properties after you send |
+| `courier-cover.js` | The cover shown over Freshchat while it's being filled in |
+| `background.js` | Open as client, packing list file downloads, filling in the reply draft, and opening Freshchat for Message courier |
 | `data.js`, `am-list.js`, `cutoffs.js`, `warehouses.js` | Saved data (see above) |
 | `icons/` | Toolbar icons |
 
@@ -197,4 +213,4 @@ These files contain client contact details. **Keep them inside Quiqup.**
   - Google gives no code for an address without a building number, or for a map pin alone.
   - Quiqdash ignores a separate postal code, so it stays in Address 1.
   - Saving the national address after a reverse search isn't confirmed on a real order yet.
-- **Page changes:** if Freshdesk or Quiqdash change their pages, a feature may stop working until Quiqi is updated.
+- **Page changes:** if Freshdesk, Freshchat or Quiqdash change their pages, a feature may stop working until Quiqi is updated.

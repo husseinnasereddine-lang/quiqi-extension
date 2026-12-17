@@ -70,6 +70,26 @@ const QQRender = (() => {
     .qq details.cc .em { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; word-break: break-all; }
     .qq details.cc .tag-s { font-size: 10px; color: #8a7fa8; white-space: nowrap; }
 
+    .qq .fld { width: 100%; margin-top: 6px; padding: 7px 9px; border: 1px solid #ddd0f7; border-radius: 9px; background: #fff; color: #2b2340; font: 12.5px -apple-system, "Segoe UI", Arial, sans-serif; }
+    .qq .fld:focus { outline: 2px solid #7c4ddb; outline-offset: -1px; }
+    .qq .fl { display: block; margin-top: 8px; font-size: 11px; color: #8a7fa8; }
+    .qq .fl .fld { margin-top: 2px; }
+    /* Message courier button (v0.19.2): a scooter on a little road. */
+    .qq .cbtn { position: relative; display: flex; align-items: center; gap: 9px; width: 100%; margin: 0; padding: 5px 9px 5px 5px; border: 0; border-radius: 999px; overflow: hidden; cursor: pointer; text-align: left; color: #fff;
+      background: linear-gradient(120deg, #5b2bb5, #8b5cf0 55%, #e27bc0); background-size: 180% 100%; box-shadow: 0 8px 18px rgba(91,43,181,.28), inset 0 1px 0 rgba(255,255,255,.28); transition: transform .18s cubic-bezier(.3,1.6,.5,1), box-shadow .18s, background-position .5s; }
+    .qq .cbtn:hover { transform: translateY(-2px); background-position: 100% 0; box-shadow: 0 12px 24px rgba(91,43,181,.34), inset 0 1px 0 rgba(255,255,255,.28); }
+    .qq .cbtn:active { transform: scale(.97); }
+    .qq .cbtn:focus-visible { outline: 3px solid #cdb9f5; outline-offset: 2px; }
+    .qq .cbtn .ico { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 16px; line-height: 1; }
+    .qq .cbtn .ico span { display: inline-block; animation: qqRide 1.1s ease-in-out infinite; }
+    .qq .cbtn:hover .ico span { animation: qqZoom .7s cubic-bezier(.4,0,.3,1); }
+    .qq .cbtn b { flex: none; font: 700 13px/1.2 -apple-system, "Segoe UI", Arial, sans-serif; }
+    .qq .cbtn small { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 11.5px/1.2 -apple-system, "Segoe UI", Arial, sans-serif; opacity: .92; }
+    .qq .cbtn .go { width: 20px; height: 20px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.22); font: 700 13px/1 "Segoe UI", Arial, sans-serif; transition: transform .2s; }
+    .qq .cbtn:hover .go { transform: translateX(3px); }
+    @keyframes qqRide { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2px) rotate(-3deg); } }
+    @keyframes qqZoom { 0% { transform: none; } 45% { transform: translateX(-34px); } 46% { transform: translateX(34px); } 100% { transform: none; } }
+
     /* v0.18 motion. Entrance plays only when the panel first opens (.enter), not on every redraw. */
     .qq .card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s; }
     .qq .card:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(91,43,181,.10); border-color: #ddd0f7; }
@@ -380,5 +400,8 @@ const QQRender = (() => {
   // Loading state (v0.18): a message with animated dots over shimmering skeleton lines.
   const loadingHtml = (msg) => `<div class="loadbox"><div class="loadmsg">${esc(msg)}<span class="dots"></span></div><div class="skel"><i></i><i></i><i></i></div></div>`;
 
-  return { STYLES, PANEL_STYLES, loadingHtml, rememberCollapsed, saveCollapsed, html, orderHtml, wireCopy, esc, TRACKER_COLUMNS };
+  // Shared by the panel (courier-qd.js) and the toolbar popup (popup.js).
+  const courierButton = (id, courier) => `<button class="cbtn" id="${id}"${courier ? ` title="${esc(courier)}"` : ""}><span class="ico" aria-hidden="true"><span>🛵</span></span><b>Message courier</b><small>${esc(courier || "")}</small><span class="go" aria-hidden="true">→</span></button>`;
+
+  return { courierButton, STYLES, PANEL_STYLES, loadingHtml, rememberCollapsed, saveCollapsed, html, orderHtml, wireCopy, esc, TRACKER_COLUMNS };
 })();

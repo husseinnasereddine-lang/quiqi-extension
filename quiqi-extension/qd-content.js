@@ -19,12 +19,20 @@
   // Lets the toolbar popup show the same order.
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (msg && msg.type === "quiqi-get-order") reply(order && order.id === currentOrderId() ? order : null);
+    // "Message courier" in the toolbar popup opens the courier popup here, on the page.
+    if (msg && msg.type === "quiqi-open-courier") {
+      if (!shadow || !host || !order) { reply({ ok: false }); return; }
+      QQCourier.open(shadow, order.id);
+      reply({ ok: true });
+    }
   });
 
   function currentOrderId() {
     const m = location.pathname.match(ORDER_URL);
     return m ? m[1] : null;
   }
+
+  let drawnPath = ""; // the courier card depends on being on /ops, so redraw when that changes
 
   function show() {
     const id = currentOrderId();
@@ -38,6 +46,7 @@
       document.documentElement.appendChild(host);
     }
     render();
+    QQCourier.resume(shadow, id);
   }
 
   function hide() {
@@ -45,6 +54,7 @@
   }
 
   function render() {
+    drawnPath = location.pathname;
     const wrap = shadow.getElementById("wrap");
     if (collapsed) {
       wrap.innerHTML = `<div class="mini${lastMode !== "mini" ? " enter" : ""}" title="Quiqi: click to open"><span class="eyes">•ᴗ•</span><span class="badge">1</span></div>`;
@@ -62,10 +72,11 @@
           <div><div class="title">Quiqi</div><div class="sub">Order ${QQRender.esc(order.id)}</div></div>
           <div class="btns"><button class="btn" id="min" title="Minimise">–</button></div>
         </div>
-        <div class="body${enter ? " enter" : ""}">${res.markup}</div>
+        <div class="body${enter ? " enter" : ""}">${res.markup}<div id="courier" style="position:sticky;bottom:0;z-index:1"></div></div>
         <div class="foot">Demo · ${res.client ? "fulfilment client details from the " + QQ_DATA.snapshot + " snapshot · " : ""}AM, cutoff and linehaul from Salesforce, ${typeof QQ_CUTOFFS !== "undefined" ? QQ_CUTOFFS.snapshot : ""} snapshot</div>
       </div>`;
     QQRender.wireCopy(shadow);
+    QQCourier.mount(shadow.getElementById("courier"), order.id);
     shadow.getElementById("min").onclick = (e) => { e.stopPropagation(); collapsed = true; QQRender.saveCollapsed(true); render(); };
   }
 
@@ -73,6 +84,6 @@
   setInterval(() => {
     const onOrder = order && currentOrderId() === order.id;
     if (host && !onOrder) hide();
-    else if (!host && onOrder) show();
+    else if (onOrder && (!host || location.pathname !== drawnPath)) show();
   }, 1000);
 })();
