@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Quiqi - Fulfilment Support Helper (demo)",
-  "version": "0.20.1",
+  "version": "0.22.2",
   "description": "Demo: click the icon on a Freshdesk ticket to see the fulfilment client, their email, warehouse, warehouse POC and account manager.",
   "icons": {
     "16": "icons/icon16.png",
@@ -65,6 +65,7 @@
     "https://www.google.com/*",
     "https://*.freshdesk.com/*",
     "https://*.freshworks.com/*",
-    "https://*.myfreshworks.com/*"
+    "https://*.myfreshworks.com/*",
+    "https://portal.mq.maqsam.com/*"
   ]
 }

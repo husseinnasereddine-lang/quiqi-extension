@@ -4,7 +4,7 @@
 
 Quiqi reads the ticket or order you already have open, shows who the client is and what's missing, and prepares the next step for you. It only **drafts and fills in**: it never sends an email or a WhatsApp message, and it changes an order only when you click a Save button.
 
-> Version **0.20.1** · Internal tool for Quiqup staff · Private repository: it contains client data.
+> Version **0.22.2** · Internal tool for Quiqup staff · Private repository: it contains client data.
 
 ---
 
@@ -35,7 +35,9 @@ Open any order at `business-ae-beta.quiqup.com/order/<id>` and the Quiqi panel a
 - A **Message courier** button under the client card, with the courier's name. It opens a popup with the RIDER number's WhatsApp templates.
 - Pick a template and Quiqi fills in the order number, customer and address. You type only what the order doesn't say, such as the reason.
 - **Send** in the popup opens a new Freshchat conversation from the RIDER number with everything filled in. Nothing has gone out yet: **you check it and click Send in Freshchat.**
-- Sets the conversation to Resolved, Rider, Need Help, Customer Support, Medium, with you as the agent. After you send, Quiqi checks these were kept and clicks **Update** if they weren't.
+- Sets the conversation to Resolved, Rider, Need Help, Customer Support, Medium, with you as the agent. These go out together with the message.
+- After you send, Quiqi closes the Freshchat tab, takes you back to the order and shows **Message sent!**, so you can call next.
+- **Call courier**, next to Send, opens the Maqsam dialer and calls the courier from 97145490493. You control the call in the dialer.
 
 ### 📦 Fulfilment: Freshdesk tickets
 
@@ -102,8 +104,8 @@ If **Load unpacked** is greyed out, company Chrome settings block unpacked exten
 - **Never sends email or WhatsApp messages.** Every one is a draft that you send yourself.
 - **Changes a Freshchat conversation only after you send a courier message from Quiqi**: it marks that conversation Resolved and fills its properties.
 - **Changes an order only when you click Save.** Today that's only Save to Address 1 for KSA orders.
-- **Uses your own logins** for Freshdesk, Freshchat and Quiqdash. It needs no API keys.
-- **Works only with:** `*.freshdesk.com`, `business-ae-beta.quiqup.com`, Freshchat (`quiqup-org.myfreshworks.com`, for courier messages) and Google search (for KSA addresses).
+- **Uses your own logins** for Freshdesk, Freshchat, Maqsam and Quiqdash. It needs no API keys.
+- **Works only with:** `*.freshdesk.com`, `business-ae-beta.quiqup.com`, Freshchat (`quiqup-org.myfreshworks.com`, for courier messages), Maqsam (`portal.mq.maqsam.com`, for courier calls) and Google search (for KSA addresses).
 - **Contains client data:** names, emails, Salesforce IDs and AMs, in `data.js`, `am-list.js` and `cutoffs.js`. Keep this repository private and inside Quiqup.
 
 ---

@@ -1,14 +1,13 @@
 // "Message courier", the Freshchat side (v0.19). background.js runs this inside Freshchat's
 // New conversation page. It picks the courier by phone, the RIDER number, the conversation properties
-// and the template, and fills the template's blanks. It NEVER clicks Send: the agent does.
-// After the agent sends, it checks the conversation is Resolved with the right properties, and if
-// Freshchat didn't keep them it sets them and clicks Update.
+// and the template, and fills the template's blanks. It never clicks Send: the agent does.
+// The properties, Resolved included, go out with the message. Quiqi then watches for Freshchat's answer.
 
 window.__quiqiCourier = async (job) => {
   const RIDER = "97148714199";
   const PROPS = [["status", "Resolved"], ["cf_user", "Rider"], ["cf_type", "Need Help"], ["group", "Customer Support"], ["priority", "Medium"]];
 
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const sleep = (ms) => new Promise((r) => (window.__quiqiTimer || setTimeout)(r, ms)); // courier-awake.js
   const waitFor = async (fn, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) { const v = fn(); if (v) return v; } return null; };
   const txt = (e) => (e.textContent || "").replace(/\s+/g, " ").trim();
   const digits = (s) => String(s || "").replace(/\D/g, "");
@@ -30,6 +29,9 @@ window.__quiqiCourier = async (job) => {
     if (root) go(root);
     return out;
   };
+  // What the order page shows (background.js reads it): waiting, sending, sent or unsure.
+  const state = (s) => { window.__quiqiState = s; };
+  state(null);
   const stop = (m) => { throw new Error(m); };
 
   const cover = (t) => { if (window.__quiqiCover) window.__quiqiCover(t); };
@@ -168,49 +170,73 @@ window.__quiqiCourier = async (job) => {
     // [test] sends[0].click();
   // [test] }
 
-  // After the agent clicks Send: wait for the conversation, then make sure it's Resolved.
+  // Sending makes Freshchat ask its server to create the conversation, with the message and the
+  // properties (Resolved included) in that one request. The page itself doesn't move on afterwards,
+  // so watch the request: once the server accepts it, the message is sent.
   function watchSend(phone) {
     const MANUAL = "Set Status, User, Type and Group by hand.";
-    const isSend = (e) => e.composedPath().some((b) => b.tagName === "BUTTON" && /^(update (&|and) )?send$/i.test(txt(b)));
-    const onClick = (e) => {
-      if (!/conversation-new/.test(location.pathname)) { window.removeEventListener("click", onClick, true); return; } // left without sending
-      if (!e.isTrusted || !isSend(e)) return;
-      window.removeEventListener("click", onClick, true);
-      finish().catch((err) => say("Couldn't mark the conversation Resolved (" + err.message + "). " + MANUAL, "bad"));
+    const resolvedId = String((optionFor(field("status"), "Resolved") || {}).value);
+    let seenIt = false;
+    window.__quiqiOnCreate = (body, answer) => {
+      if (seenIt || !body.includes(phone)) return;
+      seenIt = true;
+      state({ step: "sending" });
+      finish(body, answer).catch(() => ({ step: "unsure" })).then((s) => { cover(""); state(s); });
     };
+    if (!window.__quiqiHooked) {
+      window.__quiqiHooked = true;
+      const { open, send } = XMLHttpRequest.prototype;
+      XMLHttpRequest.prototype.open = function (method, url) { this.__quiqiUrl = String(url); return open.apply(this, arguments); };
+      XMLHttpRequest.prototype.send = function (body) {
+        if (/\/conversation\/create\b/.test(this.__quiqiUrl) && window.__quiqiOnCreate) {
+          const answer = new Promise((r) => this.addEventListener("loadend", () => r(this.status)));
+          window.__quiqiOnCreate(String(body), answer);
+        }
+        return send.apply(this, arguments);
+      };
+    }
+    state({ step: "waiting" });
     // [test] if (job.autoSend) {
-      // [test] cover("Sending to your test number…");
+      // [test] cover("Sending…");
       // [test] autoSend(phone);
-      // [test] finish().catch((err) => say("Couldn't mark the conversation Resolved (" + err.message + "). " + MANUAL, "bad")).finally(() => cover(""));
-      // [test] return;
+      // [test] sleep(15000).then(() => { if (!seenIt) { cover(""); say("Couldn't see the message being sent. Check it here.", "bad"); state({ step: "unsure" }); } });
     // [test] }
-    window.addEventListener("click", onClick, true);
 
-    async function finish() {
+    async function finish(body, answer) {
+      const status = await Promise.race([answer, sleep(45000)]);
+      if (!(status >= 200 && status < 300)) { say("Freshchat didn't confirm the message was sent. Check before sending it again.", "bad"); return { step: "unsure" }; }
+      // Quiqi closes this tab next: don't let Freshchat ask about leaving the page.
+      window.onbeforeunload = null;
+      window.addEventListener("beforeunload", (e) => e.stopImmediatePropagation(), true);
+      let sentAs = "";
+      try { sentAs = String(JSON.parse(body).properties.status); } catch (e) { /* checked below */ }
+      if (sentAs === resolvedId) { say("Sent and Resolved.", "ok"); return { step: "sent", resolved: true }; }
+
+      // It went out without Resolved: if Freshchat opens the conversation, set the properties and click Update.
       say("Sent. Marking the conversation Resolved…");
-      // Only touch a conversation that shows this courier's number in Contact info.
+      const half = { step: "sent", resolved: false };
       const onIt = () => /\/conversation\/\d+/.test(location.pathname) && leaves(/^\+?[\d\s-]{8,}$/).some((e) => digits(txt(e)) === phone);
-      const path = (await waitFor(() => onIt() && field("priority") && options(field("status")).length, 45000)) && location.pathname;
-      if (!path) { say("Couldn't see the new conversation after sending. Open it and check it's Resolved.", "bad"); return; }
+      const path = (await waitFor(() => onIt() && field("priority") && options(field("status")).length, 10000)) && location.pathname;
+      if (!path) { say("Sent, but not marked Resolved. Open the conversation and resolve it.", "bad"); return half; }
       await sleep(1500); // let Freshchat finish loading the properties
-      if (propertiesRight()) { say("Sent and Resolved.", "ok"); return; }
-      cover("Sent! Marking it Resolved…");
-      let failed;
-      try { failed = await setProperties(); } finally { cover(""); }
-      if (failed.length) { say("Couldn't set " + failed.join(", ") + ". " + MANUAL, "bad"); return; }
+      const failed = await setProperties();
+      if (failed.length) { say("Couldn't set " + failed.join(", ") + ". " + MANUAL, "bad"); return half; }
       const update = await waitFor(() => { const b = document.querySelector("fw-button[data-conversation-property-form]"); return b && !b.disabled && b; }, 5000);
-      if (!update || location.pathname !== path) { say("Couldn't find Freshchat's Update button. " + MANUAL, "bad"); return; }
-      const inner = update.shadowRoot && update.shadowRoot.querySelector("button");
-      (inner || update).click();
-      // Freshchat can move to another view once a conversation is resolved, so only report an error it shows.
+      if (!update || location.pathname !== path) { say("Couldn't find Freshchat's Update button. " + MANUAL, "bad"); return half; }
+      ((update.shadowRoot && update.shadowRoot.querySelector("button")) || update).click();
       await sleep(3000);
-      if (location.pathname === path && !propertiesRight()) { say("Freshchat didn't keep the properties. " + MANUAL, "bad"); return; }
+      if (location.pathname === path && !propertiesRight()) { say("Freshchat didn't keep the properties. " + MANUAL, "bad"); return half; }
       say("Sent and marked Resolved.", "ok");
+      return { step: "sent", resolved: true };
     }
   }
 
   try {
-    const { failed, phone } = await fill();
+    let { failed, phone } = await fill();
+    // [test] if (job.autoSend && !propertiesRight()) {
+      // [test] failed = await setProperties();
+      // [test] if (!propertiesRight()) stop("Couldn't set " + (failed.join(", ") || "Resolved") + ", so the message wasn't sent. Try again.");
+    // [test] }
     watchSend(phone);
     // [test] if (job.autoSend) return { ok: true };
     cover("");

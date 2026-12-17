@@ -105,6 +105,30 @@ const QQCourier = (() => {
     .qcp .fld.need { border-color: #e9b949; background: #fffaf0; }
     .qcp .act.primary { padding: 12px; border-radius: 16px; font-size: 14px; }
     .qcp .act.primary:not([disabled]) { background: linear-gradient(120deg, #5b2bb5, #8b5cf0 60%, #e27bc0); box-shadow: 0 8px 18px rgba(91,43,181,.28); }
+    .qcp .act.call { flex: 1; padding: 12px; border: 0; border-radius: 16px; font-size: 14px; color: #fff; background: linear-gradient(120deg, #12805c, #23b07d); box-shadow: 0 8px 18px rgba(18,128,92,.25); }
+    .qcp .act.call[disabled] { opacity: .5; cursor: default; box-shadow: none; }
+    .qcp .act.primary { flex: 1; }
+    .qcp [hidden] { display: none !important; }
+    .qcp .stage { padding: 14px 4px 6px; text-align: center; }
+    .qcp .art { position: relative; height: 104px; display: grid; place-items: center; }
+    .qcp .big { font: 700 18px/1.3 -apple-system, "Segoe UI", Arial, sans-serif; color: #2b2340; }
+    .qcp .small { margin-top: 3px; font-size: 12.5px; color: #6b6480; }
+    .qcp .stage .act { margin-top: 10px; }
+    .qcp .road { position: relative; width: 100%; height: 56px; border-bottom: 2px dashed #c9b5f5; overflow: hidden; }
+    .qcp .rider, .qcp .mail { position: absolute; left: 50%; font-size: 34px; line-height: 1; }
+    .qcp .rider { bottom: 2px; animation: qcRide 1.7s linear infinite; }
+    .qcp .mail { bottom: 30px; font-size: 17px; animation: qcRide 1.7s linear .09s infinite; }
+    .qcp .sent svg { width: 88px; height: 88px; fill: none; stroke-linecap: round; stroke-linejoin: round; animation: qcPop .5s cubic-bezier(.2,.9,.3,1.4) both; }
+    .qcp .sent circle { fill: #e4f7ed; stroke: #23b07d; stroke-width: 4; stroke-dasharray: 220; animation: qcDraw .55s ease-out both; }
+    .qcp .sent path { stroke: #12805c; stroke-width: 7; stroke-dasharray: 60; animation: qcDraw .35s ease-out .45s both; }
+    .qcp .sent i { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 3px; opacity: 0; background: #8b5cf0; animation: qcBurst .9s ease-out .5s both; }
+    .qcp .sent i:nth-of-type(3n) { background: #e27bc0; border-radius: 50%; } .qcp .sent i:nth-of-type(3n+1) { background: #f4b740; }
+    ${[...Array(10)].map((_, k) => `.qcp .sent i:nth-of-type(${k + 1}) { --x: ${Math.round(Math.cos(k * 0.628) * (k % 2 ? 120 : 90))}px; --y: ${Math.round(Math.sin(k * 0.628) * (k % 2 ? 50 : 62))}px; }`).join(" ")}
+    .qcp .sent .big, .qcp .sent .small { animation: qqUp .35s ease-out .55s both; }
+    .qcp .q { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: #fff3d6; color: #a86700; font: 700 36px "Segoe UI", Arial, sans-serif; }
+    @keyframes qcRide { from { transform: translateX(-230px); } to { transform: translateX(200px); } }
+    @keyframes qcDraw { from { stroke-dashoffset: 220; } to { stroke-dashoffset: 0; } }
+    @keyframes qcBurst { 0% { transform: none; opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(160deg); opacity: 0; } }
     .qcp .flds > * { animation: qqUp .3s ease-out both; }
     .qcp .flds:empty { display: none; }
     @keyframes qcFade { from { opacity: 0; } to { opacity: 1; } }
@@ -164,11 +188,11 @@ const QQCourier = (() => {
         <div class="top"><div class="face"><span class="eyes">•ᴗ•</span></div>
           <div><div class="title">Message ${esc(d.courier || "the courier")}</div><div class="sub">Order ${esc(d.order)} · ${esc(d.phone)}</div></div>
           <span class="bike" aria-hidden="true">🛵</span><button class="btn x" aria-label="Close">✕</button></div>
-        <div class="in"><div class="qq"><h3>What do you want to say?</h3>
+        <div class="in"><div class="qq"><div class="stage" role="status" hidden></div><div class="form"><h3>What do you want to say?</h3>
           <div class="tpls">${TEMPLATES.map((t) => `<button class="tpl" data-t="${t.id}" aria-pressed="false"><i>${t.icon}</i>${esc(t.label)}</button>`).join("")}</div>
-          <div class="flds"></div>
-          <div class="acts"><button class="act primary" id="qcGo" disabled>Send</button></div>
-          <div class="muted" id="qcMsg" role="status">Pick a message first.</div>
+          <div class="flds"></div></div>
+          <div class="acts"><button class="act primary" id="qcGo" disabled>Send</button><button class="act call" id="qcCall">📞 Call courier</button></div>
+          <div class="muted" id="qcMsg" role="status">Pick a message, or call.</div>
         </div></div></div>`;
     root.appendChild(pop);
 
@@ -179,11 +203,11 @@ const QQCourier = (() => {
       // [test] if (!p) return;
       // [test] const n = document.createElement("div");
       // [test] n.className = "note";
-      // [test] n.textContent = "🧪 Test mode: this goes to " + p + ", not the courier, and is sent automatically.";
+      // [test] n.textContent = "🧪 Test mode: calls and messages go to " + p + ", not the courier. Messages are sent automatically.";
       // [test] pop.querySelector(".qq").prepend(n);
       // [test] ready();
     // [test] });
-    let t = null, busy = false, warmTab = null, port = null;
+    let t = null, busy = false, calling = false, sent = false, warmTab = null, port = null;
     // Start loading Freshchat now, in a background tab, so it's ready by the time the agent clicks Send.
     const warm = () => {
       try {
@@ -195,13 +219,14 @@ const QQCourier = (() => {
     const cool = () => { if (port) port.disconnect(); port = null; warmTab = null; };
     pop.addEventListener("qc-closed", cool);
     warm();
-    const go = pop.querySelector("#qcGo"), msg = pop.querySelector("#qcMsg"), flds = pop.querySelector(".flds");
+    const go = pop.querySelector("#qcGo"), callBtn = pop.querySelector("#qcCall"), msg = pop.querySelector("#qcMsg"), flds = pop.querySelector(".flds");
     const say = (m, bad) => { msg.textContent = m; msg.classList.toggle("warn", !!bad); };
     const inputs = () => [...flds.querySelectorAll("input")];
     const missing = () => inputs().filter((i) => !i.value.trim());
     const ready = () => {
       inputs().forEach((i) => i.classList.toggle("need", !i.value.trim()));
       go.disabled = busy || !t || missing().length > 0;
+      callBtn.disabled = calling;
       if (busy || !t) return;
       say(missing().length ? "Just add: " + missing().map((i) => i.dataset.k.toLowerCase()).join(", ") + "." : "Opens Freshchat with everything ready. Press Send there once more.");
       // [test] if (test && !missing().length) say("Sends to your own number straight away.");
@@ -223,28 +248,78 @@ const QQCourier = (() => {
         if (first) first.focus(); // straight to what the agent must add, e.g. the reason
       };
     });
-    go.onclick = async () => {
-      if (go.disabled) return;
-      // WhatsApp refuses line breaks, tabs and long gaps inside a template's blanks.
-      const values = inputs().map((i) => i.value.replace(/\s+/g, " ").trim());
-      busy = true; go.disabled = true; inputs().forEach((i) => { i.disabled = true; }); say("Getting Freshchat ready…");
-      let error = "";
-      try {
-        if (port && warmTab) port.postMessage({ keep: true });
-        const job = { type: "qq-message-courier", phone: d.phone, template: t.id, values, tabId: port ? warmTab : null };
-        // [test] await testRead;
-        // [test] if (test) Object.assign(job, { phone: test, autoSend: true });
-        const r = await chrome.runtime.sendMessage(job);
-        if (!r || !r.ok) error = (r && r.error) || "Couldn't open Freshchat.";
-      } catch (err) {
-        const m = (err && err.message) || String(err);
-        error = /context invalidated/i.test(m) ? "Quiqi was updated. Reload this page and try again." : "Error: " + m;
-      }
-      busy = false;
-      cool(); // the tab is in use now: a second try opens a new one
-      if (!error) { closePopup(root); return; }
+    const failText = (err) => { const m = (err && err.message) || String(err); return /context invalidated/i.test(m) ? "Quiqi was updated. Reload this page and try again." : "Error: " + m; };
+    const form = pop.querySelector(".form"), stage = pop.querySelector(".stage");
+    const here = () => pop.isConnected;
+    // The moving part of the popup: sending, waiting for the agent, sent, or not sure.
+    const scene = (kind, title, sub, more) => {
+      form.hidden = true; stage.hidden = false;
+      stage.className = "stage " + kind;
+      const art = kind === "sent" ? `<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="35"/><path d="M24 41l11 11 21-23"/></svg>${"<i></i>".repeat(10)}`
+        : kind === "unsure" ? `<b class="q" aria-hidden="true">?</b>` : `<div class="road" aria-hidden="true"><span class="rider">🛵</span><span class="mail">💬</span></div>`;
+      stage.innerHTML = `<div class="art">${art}</div><div class="big">${esc(title)}</div><div class="small">${esc(sub)}</div>${more || ""}`;
+    };
+    const result = (kind, title, sub, tabId) => {
+      scene(kind, title, sub, tabId ? '<button class="act ghost" id="qcShow">Open Freshchat</button>' : "");
+      const b = stage.querySelector("#qcShow");
+      if (b) b.onclick = () => chrome.runtime.sendMessage({ type: "qq-courier-show", tabId }).catch(() => {});
+      busy = false; sent = true;
+      go.textContent = "Done"; go.disabled = callBtn.disabled = false;
+      say("Need to talk to them too? Call from here.");
+      go.focus(); // not Call: a stray Enter must not ring anyone
+    };
+    const toForm = (error) => {
+      busy = false; stage.hidden = true; form.hidden = false;
       inputs().forEach((i) => { i.disabled = false; });
       ready(); say(error, true);
+    };
+    go.onclick = async () => {
+      if (go.disabled) return;
+      if (sent) { closePopup(root); return; }
+      // WhatsApp refuses line breaks, tabs and long gaps inside a template's blanks.
+      const values = inputs().map((i) => i.value.replace(/\s+/g, " ").trim());
+      let who = d.courier || "the courier";
+      busy = true; go.disabled = true; inputs().forEach((i) => { i.disabled = true; });
+      let auto = false, r = null;
+      try {
+        if (port && warmTab) port.postMessage({ keep: true });
+        // [test] await testRead;
+        // [test] if (test) { auto = true; who = test; }
+        scene("going", auto ? "Sending your message…" : "Getting Freshchat ready…", t.label + " · " + who);
+        say(auto ? "You can call while it's sending." : "");
+        const job = { type: "qq-message-courier", phone: d.phone, template: t.id, values, tabId: port ? warmTab : null };
+        // [test] if (test) Object.assign(job, { phone: test, autoSend: true });
+        r = await chrome.runtime.sendMessage(job);
+      } catch (err) { r = { ok: false, error: failText(err) }; }
+      cool(); // the tab is in use now: a second try opens a new one
+      if (!r || !r.ok) { toForm((r && r.error) || "Couldn't open Freshchat."); return; }
+      if (!auto) { scene("going", "Press Send in Freshchat", "Quiqi brings you back here once it's sent"); busy = false; say(""); }
+      // Ask Freshchat's tab how it's going until it's settled.
+      const end = Date.now() + (auto ? 75000 : 15 * 60000);
+      let s = null;
+      while (here() && Date.now() < end) {
+        try { s = await chrome.runtime.sendMessage({ type: "qq-courier-status", tabId: r.tabId, auto }); } catch (err) { s = { step: "gone" }; }
+        if (s && /^(sent|unsure|gone)$/.test(s.step)) break;
+        await new Promise((res) => setTimeout(res, 700));
+      }
+      if (!here()) return;
+      if (s && s.step === "sent") result("sent", "Message sent!", t.label + " · " + who + (s.resolved ? " · marked Resolved" : " · not marked Resolved: do it in Freshchat"), s.resolved ? null : r.tabId);
+      else result("unsure", "Not sure it was sent", "Check Freshchat before you send it again.", s && s.step === "gone" ? null : r.tabId);
+    };
+    // Call: background.js shows the Maqsam dialer and calls from there. No message needed.
+    callBtn.onclick = async () => {
+      if (calling) return;
+      calling = true; callBtn.disabled = true; say("Opening the dialer…");
+      let error = "";
+      try {
+        const job = { type: "qq-call-courier", phone: d.phone };
+        // [test] await testRead;
+        // [test] if (test) Object.assign(job, { phone: test, test: true });
+        const r = await chrome.runtime.sendMessage(job);
+        if (!r || !r.ok) error = (r && r.error) || "Couldn't start the call.";
+      } catch (err) { error = failText(err); }
+      calling = false; callBtn.disabled = false;
+      say(error || "Calling. Use the Maqsam dialer to mute, hold or hang up.", !!error);
     };
     pop.querySelector(".tpl").focus();
   }

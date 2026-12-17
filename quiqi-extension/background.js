@@ -164,21 +164,51 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     let tab = null;
     try { const t = msg.tabId && (await chrome.tabs.get(msg.tabId)); if (t && String(t.url || t.pendingUrl || "").startsWith(FRESHCHAT_NEW)) tab = t; } catch (e) { /* closed */ }
     const ready = !!tab;
-    if (!tab) tab = await chrome.tabs.create({ url: FRESHCHAT_NEW, active: true });
+    // Sent automatically: stay on the order page. Otherwise the agent presses Send in Freshchat.
+    const stay = !!job.autoSend;
+    if (!tab) tab = await chrome.tabs.create({ url: FRESHCHAT_NEW, active: !stay });
     // Cover the page as soon as it exists, so the agent doesn't see it being filled in.
     for (let i = 0; i < 40; i++) {
-      try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", injectImmediately: true, files: ["courier-cover.js"] }); break; }
+      try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", injectImmediately: true, files: ["courier-awake.js", "courier-cover.js"] }); break; }
       catch (e) { await new Promise((r) => setTimeout(r, 100)); } // the tab hasn't reached Freshchat yet
     }
-    if (ready) { await chrome.tabs.update(tab.id, { active: true }); await chrome.windows.update(tab.windowId, { focused: true }); }
+    if (ready && !stay) await showTab(tab);
     // Don't wait for the whole page: courier-fc.js starts as soon as Freshchat's contact box is there.
     let now = await chrome.tabs.get(tab.id);
     if (!String(now.url || "").startsWith("https://quiqup-org.myfreshworks.com/crm/messaging/")) { await waitForLoad(tab.id); now = await chrome.tabs.get(tab.id); }
-    if (!String(now.url || "").startsWith("https://quiqup-org.myfreshworks.com/crm/messaging/")) return { ok: false, error: "Sign in to Freshchat in the tab that opened, then try again." };
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", files: ["courier-cover.js", "courier-fc.js"] });
+    if (!String(now.url || "").startsWith("https://quiqup-org.myfreshworks.com/crm/messaging/")) { await showTab(tab); return { ok: false, error: "Sign in to Freshchat in the tab that opened, then try again." }; }
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", files: ["courier-awake.js", "courier-cover.js", "courier-fc.js"] });
     const [out] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: (j) => window.__quiqiCourier(j), args: [job] });
-    return (out && out.result) || { ok: false, error: "Couldn't fill in the message." };
+    return { ...((out && out.result) || { ok: false, error: "Couldn't fill in the message." }), tabId: tab.id };
   })().then(reply, (e) => reply({ ok: false, error: e.message || String(e) }));
+  return true;
+});
+
+async function showTab(tab) {
+  await chrome.tabs.update(tab.id, { active: true });
+  await chrome.windows.update(tab.windowId, { focused: true });
+}
+
+// The courier popup asks how the message is going. Once it's sent and Resolved, Freshchat's tab is
+// closed and the order page is in front again.
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || (msg.type !== "qq-courier-status" && msg.type !== "qq-courier-show")) return;
+  (async () => {
+    let tab = null;
+    try { tab = await chrome.tabs.get(msg.tabId); } catch (e) { /* closed */ }
+    if (!tab || !String(tab.url || "").startsWith("https://quiqup-org.myfreshworks.com/")) return { step: "gone" };
+    if (msg.type === "qq-courier-show") { await showTab(tab); return { step: "shown" }; }
+    const [out] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: () => window.__quiqiState || null });
+    const s = (out && out.result) || { step: "gone" };
+    if (s.step === "sent") {
+      // Only change tabs if Freshchat is the one in view: the agent may be in the dialer by now.
+      if (s.resolved) {
+        if (tab.active && sender.tab) await chrome.tabs.update(sender.tab.id, { active: true });
+        await chrome.tabs.remove(tab.id).catch(() => {});
+      } else if (!msg.auto && sender.tab) await showTab(sender.tab);
+    }
+    return s;
+  })().then(reply, () => reply({ step: "gone" }));
   return true;
 });
 
@@ -193,9 +223,59 @@ chrome.runtime.onConnect.addListener((port) => {
   const from = port.sender && port.sender.tab;
   chrome.tabs.create({ url: FRESHCHAT_NEW, active: false, ...(from ? { index: from.index + 1, windowId: from.windowId } : {}) }).then((t) => {
     tabId = t.id;
+    keepAwake(t.id);
     if (gone) drop(); else port.postMessage({ tabId });
   }).catch(() => {});
 });
+
+// "Call courier" (courier-qd.js): shows Maqsam's dialer and runs courier-call.js there, which calls the
+// courier. Uses the dialer that's already open, or opens one in a small window next to the order.
+const DIALER = "https://portal.mq.maqsam.com/phone/dialer";
+let calling = false;
+async function callCourier(msg, sender) {
+  // 05… and 00971… become +971…
+  const n = String(msg.phone || "").replace(/\D/g, "").replace(/^00/, "").replace(/^0(5\d{8})$/, "971$1");
+  if (!/^[1-9]\d{9,14}$/.test(n)) return { ok: false, error: "This isn't a full phone number: " + msg.phone };
+  // [test] // Test mode: never call anyone but the tester.
+  // [test] const t = (await chrome.storage.local.get("qqCourierTest")).qqCourierTest;
+  // [test] const testOn = !!t && t.until > Date.now();
+  // [test] if (testOn ? t.phone !== n : msg.test) return { ok: false, error: "Test mode was changed. Close this and try again." };
+
+  const open = (await chrome.tabs.query({ url: DIALER + "*" })).filter((x) => !x.discarded);
+  for (const x of open) {
+    const [out] = await chrome.scripting.executeScript({ target: { tabId: x.id }, func: () => { const h = document.getElementById("hangup-button"); return !!h && h.getBoundingClientRect().width > 0; } });
+    if (out && out.result) { await showTab(x); return { ok: false, error: "You're already on a call in Maqsam. Finish it first." }; }
+  }
+  let tab = open[0];
+  if (tab) await showTab(tab);
+  else {
+    const at = {};
+    try { const w = await chrome.windows.get(sender.tab.windowId); at.left = Math.max(0, w.left + 24); at.top = Math.max(0, w.top + 90); } catch (e) { /* Chrome chooses the place */ }
+    const win = await chrome.windows.create({ url: DIALER, type: "popup", focused: true, width: 400, height: 800, ...at });
+    tab = win.tabs[0];
+    await waitForLoad(tab.id);
+  }
+  const now = await chrome.tabs.get(tab.id);
+  if (!String(now.url || "").startsWith(DIALER)) return { ok: false, error: "Sign in to Maqsam in the window that opened, then try again." };
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", files: ["courier-call.js"] });
+  const [out] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: (j) => window.__quiqiCall(j), args: [{ phone: "+" + n }] });
+  return (out && out.result) || { ok: false, error: "Couldn't start the call. Check the dialer." };
+}
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || msg.type !== "qq-call-courier") return;
+  if (calling) { reply({ ok: false, error: "A call is already starting." }); return; }
+  calling = true;
+  callCourier(msg, sender).then(reply, (e) => reply({ ok: false, error: e.message || String(e) })).finally(() => { calling = false; });
+  return true;
+});
+
+// Adds courier-awake.js to a tab as soon as it reaches Freshchat.
+async function keepAwake(tabId) {
+  for (let i = 0; i < 40; i++) {
+    try { await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", injectImmediately: true, files: ["courier-awake.js"] }); return; }
+    catch (e) { await new Promise((r) => setTimeout(r, 100)); }
+  }
+}
 
 async function openAsClient(email) {
   if (!email) return { ok: false, error: "No Quiqdash login email for this client." };

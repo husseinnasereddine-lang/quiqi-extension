@@ -2,7 +2,7 @@
 
 This folder is the Chrome extension itself. It's the folder you choose in **Load unpacked**. For a short overview of what Quiqi does for Last Mile, Fulfilment and KSA, see the [main README](../README.md). This page goes into more detail: what each feature does, how it gets its data, and what to do when something doesn't work.
 
-**Version 0.20.1** · Quiqi never sends an email or a WhatsApp message, and it changes an order only when you click **Save to Address 1**.
+**Version 0.22.2** · Quiqi never sends an email or a WhatsApp message, and it changes an order only when you click **Save to Address 1**.
 
 ---
 
@@ -133,11 +133,21 @@ The **Message courier** button is under the client card, in the panel and in the
 1. Pick one of the 8 WhatsApp templates of the RIDER number (+97148714199). Quiqi fills in the order number, customer and address.
 2. Add what's missing, such as the reason, and click **Send**. Freshchat opens behind a "Getting your message ready" cover while Quiqi fills in the message. This takes about 4 seconds, or about 8 if Freshchat is still loading.
 3. Check the message and click **Send** in Freshchat. **Nothing goes out until you do.**
+4. Quiqi closes the Freshchat tab, takes you back to the order and shows **Message sent!**, with **Call courier** next to it. If it can't confirm the message went out, it says so: check Freshchat before sending again.
 
-- **Conversation properties:** Resolved, Rider, Need Help, Customer Support, Medium, with you as the agent. After you send, Quiqi checks them and clicks **Update** if Freshchat didn't keep them.
+- **Conversation properties:** Resolved, Rider, Need Help, Customer Support, Medium, with you as the agent. They go out together with the message. If it goes out without Resolved, Quiqi tells you.
 - **The extra Freshchat tab:** it opens in the background with the popup to save time, and closes if you close the popup without sending.
 - **Finding the courier:** by phone number, so the name in Freshchat can be different. The courier must already be a Freshchat contact.
 - **If a template changes in WhatsApp,** Quiqi stops and says so. Update `TEMPLATES` in `courier-qd.js`.
+
+### Call courier
+
+The green **Call courier** button is next to **Send** in the courier popup. You don't need to pick a message. **It calls on one click.**
+
+- Quiqi uses the Maqsam dialer you already have open, or opens one in a small window next to the order. Mute, hold and hang up there, and keep it open during the call.
+- Calls always come from **97145490493**. If Maqsam doesn't offer that number, Quiqi doesn't call.
+- If you're already on a call, Quiqi shows the dialer and doesn't start another.
+- You must be signed in to Maqsam, with the microphone allowed.
 
 ---
 
@@ -198,6 +208,8 @@ These files contain client contact details. **Keep them inside Quiqup.**
 | `ksa-popup.js` | KSA address search, reverse search, format and save |
 | `courier-qd.js` | Message courier on the order page: button, popup and the list of templates |
 | `courier-fc.js` | Message courier in Freshchat: fills in the message, and checks the properties after you send |
+| `courier-awake.js` | Keeps Freshchat working at normal speed while its tab is hidden |
+| `courier-call.js` | Call courier in Maqsam's dialer: caller number, courier's number, Call |
 | `courier-cover.js` | The cover shown over Freshchat while it's being filled in |
 | `background.js` | Open as client, packing list file downloads, filling in the reply draft, and opening Freshchat for Message courier |
 | `data.js`, `am-list.js`, `cutoffs.js`, `warehouses.js` | Saved data (see above) |
