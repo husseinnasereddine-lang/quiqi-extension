@@ -147,39 +147,41 @@ async function fillReplyFields(cc, html) {
 }
 
 // "Message courier" (courier-qd.js): opens a new Freshchat conversation in a new tab and runs
-// courier-fc.js there, which fills in the courier, the RIDER number and the template. It never sends.
+// courier-fc.js there, which fills in the courier, the RIDER number and the template, and sends it.
 const FRESHCHAT_NEW = "https://quiqup-org.myfreshworks.com/crm/messaging/a/847352403048532/inbox/0/0/conversation-new";
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || msg.type !== "qq-message-courier") return;
   (async () => {
     const job = { phone: String(msg.phone || ""), template: String(msg.template || ""), values: (Array.isArray(msg.values) ? msg.values : []).map(String) };
     if (!job.phone || !job.template) return { ok: false, error: "The courier's phone or the template is missing." };
-    // [test] // Automatic sending is for test mode only: never to any number but the tester's own.
-    // [test] if (msg.autoSend) {
-      // [test] const t = (await chrome.storage.local.get("qqCourierTest")).qqCourierTest;
-      // [test] if (!t || t.until < Date.now() || t.phone !== job.phone.replace(/\D/g, "")) return { ok: false, error: "Test mode is off now. Close this and try again." };
-      // [test] job.autoSend = true;
-    // [test] }
+    // [test] // Test mode: never message anyone but the tester.
+    // [test] const t = (await chrome.storage.local.get("qqCourierTest")).qqCourierTest;
+    // [test] const testOn = !!t && t.until > Date.now();
+    // [test] if (testOn ? t.phone !== job.phone.replace(/\D/g, "") : msg.test) return { ok: false, error: "Test mode was changed. Close this and try again." };
     // The tab loaded ahead of time while the agent was choosing the message, if it's still there.
     let tab = null;
     try { const t = msg.tabId && (await chrome.tabs.get(msg.tabId)); if (t && String(t.url || t.pendingUrl || "").startsWith(FRESHCHAT_NEW)) tab = t; } catch (e) { /* closed */ }
-    const ready = !!tab;
-    // Sent automatically: stay on the order page. Otherwise the agent presses Send in Freshchat.
-    const stay = !!job.autoSend;
-    if (!tab) tab = await chrome.tabs.create({ url: FRESHCHAT_NEW, active: !stay });
+    // [manual] The agent presses Send in Freshchat, so its tab is shown:
+    // [manual] const ready = !!tab;
+    // [manual] if (!tab) tab = await chrome.tabs.create({ url: FRESHCHAT_NEW, active: true });
+    // Freshchat works in a hidden tab: the agent stays on the order page.
+    if (!tab) tab = await chrome.tabs.create({ url: FRESHCHAT_NEW, active: false });
     // Cover the page as soon as it exists, so the agent doesn't see it being filled in.
     for (let i = 0; i < 40; i++) {
       try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", injectImmediately: true, files: ["courier-awake.js", "courier-cover.js"] }); break; }
       catch (e) { await new Promise((r) => setTimeout(r, 100)); } // the tab hasn't reached Freshchat yet
     }
-    if (ready && !stay) await showTab(tab);
+    // [manual] if (ready) await showTab(tab);
     // Don't wait for the whole page: courier-fc.js starts as soon as Freshchat's contact box is there.
     let now = await chrome.tabs.get(tab.id);
     if (!String(now.url || "").startsWith("https://quiqup-org.myfreshworks.com/crm/messaging/")) { await waitForLoad(tab.id); now = await chrome.tabs.get(tab.id); }
     if (!String(now.url || "").startsWith("https://quiqup-org.myfreshworks.com/crm/messaging/")) { await showTab(tab); return { ok: false, error: "Sign in to Freshchat in the tab that opened, then try again." }; }
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", files: ["courier-awake.js", "courier-cover.js", "courier-fc.js"] });
     const [out] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: (j) => window.__quiqiCourier(j), args: [job] });
-    return { ...((out && out.result) || { ok: false, error: "Couldn't fill in the message." }), tabId: tab.id };
+    const res = (out && out.result) || { ok: false, error: "Couldn't fill in the message." };
+    // It stopped before Send: nothing went out, so don't leave the hidden tab behind.
+    if (out && out.result && !res.ok) await chrome.tabs.remove(tab.id).catch(() => {});
+    return { ...res, tabId: tab.id };
   })().then(reply, (e) => reply({ ok: false, error: e.message || String(e) }));
   return true;
 });
@@ -200,12 +202,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (msg.type === "qq-courier-show") { await showTab(tab); return { step: "shown" }; }
     const [out] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: () => window.__quiqiState || null });
     const s = (out && out.result) || { step: "gone" };
-    if (s.step === "sent") {
+    if (s.step === "sent" || s.step === "stopped") { // stopped: nothing went out
       // Only change tabs if Freshchat is the one in view: the agent may be in the dialer by now.
-      if (s.resolved) {
+      if (s.resolved || s.step === "stopped") {
         if (tab.active && sender.tab) await chrome.tabs.update(sender.tab.id, { active: true });
         await chrome.tabs.remove(tab.id).catch(() => {});
-      } else if (!msg.auto && sender.tab) await showTab(sender.tab);
+      }
+      // [manual] else if (sender.tab) await showTab(sender.tab);
     }
     return s;
   })().then(reply, () => reply({ step: "gone" }));

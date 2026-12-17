@@ -2,9 +2,9 @@
 
 **A Chrome extension that helps Quiqup's support team on Freshdesk tickets and Quiqdash orders, for Last Mile, Fulfilment and KSA.**
 
-Quiqi reads the ticket or order you already have open, shows who the client is and what's missing, and prepares the next step for you. It only **drafts and fills in**: it never sends an email or a WhatsApp message, and it changes an order only when you click a Save button.
+Quiqi reads the ticket or order you already have open, shows who the client is and what's missing, and prepares the next step for you. Emails are only **drafted**: you send them yourself. A WhatsApp message goes to a courier only when you click **Send** in Quiqi, and it changes an order only when you click a Save button.
 
-> Version **0.22.2** · Internal tool for Quiqup staff · Private repository: it contains client data.
+> Version **0.23.0** · Internal tool for Quiqup staff · Private repository: it contains client data.
 
 ---
 
@@ -34,9 +34,9 @@ Open any order at `business-ae-beta.quiqup.com/order/<id>` and the Quiqi panel a
 **Message courier**
 - A **Message courier** button under the client card, with the courier's name. It opens a popup with the RIDER number's WhatsApp templates.
 - Pick a template and Quiqi fills in the order number, customer and address. You type only what the order doesn't say, such as the reason.
-- **Send** in the popup opens a new Freshchat conversation from the RIDER number with everything filled in. Nothing has gone out yet: **you check it and click Send in Freshchat.**
+- **Send** in the popup **sends it straight to the courier** on WhatsApp from the RIDER number, through Freshchat in a hidden tab. You stay on the order.
 - Sets the conversation to Resolved, Rider, Need Help, Customer Support, Medium, with you as the agent. These go out together with the message.
-- After you send, Quiqi closes the Freshchat tab, takes you back to the order and shows **Message sent!**, so you can call next.
+- The popup then shows **Message sent!**, so you can call next.
 - **Call courier**, next to Send, opens the Maqsam dialer and calls the courier from 97145490493. You control the call in the dialer.
 
 ### 📦 Fulfilment: Freshdesk tickets
@@ -101,7 +101,8 @@ If **Load unpacked** is greyed out, company Chrome settings block unpacked exten
 
 ## Safety and privacy
 
-- **Never sends email or WhatsApp messages.** Every one is a draft that you send yourself.
+- **Never sends email.** Every reply is a draft that you send yourself.
+- **Messages or calls a courier only when you click Send or Call courier.** Both happen on that one click.
 - **Changes a Freshchat conversation only after you send a courier message from Quiqi**: it marks that conversation Resolved and fills its properties.
 - **Changes an order only when you click Save.** Today that's only Save to Address 1 for KSA orders.
 - **Uses your own logins** for Freshdesk, Freshchat, Maqsam and Quiqdash. It needs no API keys.

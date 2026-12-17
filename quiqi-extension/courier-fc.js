@@ -1,7 +1,8 @@
 // "Message courier", the Freshchat side (v0.19). background.js runs this inside Freshchat's
 // New conversation page. It picks the courier by phone, the RIDER number, the conversation properties
-// and the template, and fills the template's blanks. It never clicks Send: the agent does.
+// and the template, and fills the template's blanks. Then it clicks Send: the agent has already clicked Send in Quiqi's popup.
 // The properties, Resolved included, go out with the message. Quiqi then watches for Freshchat's answer.
+// Lines marked [manual] are the way before v0.23: the agent pressed Send in Freshchat. Kept in case it's needed again.
 
 window.__quiqiCourier = async (job) => {
   const RIDER = "97148714199";
@@ -29,7 +30,7 @@ window.__quiqiCourier = async (job) => {
     if (root) go(root);
     return out;
   };
-  // What the order page shows (background.js reads it): waiting, sending, sent or unsure.
+  // What the order page shows (background.js reads it): waiting, sending, sent, stopped (not sent) or unsure.
   const state = (s) => { window.__quiqiState = s; };
   state(null);
   const stop = (m) => { throw new Error(m); };
@@ -158,30 +159,52 @@ window.__quiqiCourier = async (job) => {
     return { failed, phone };
   }
 
-  // [test] // Test mode only: clicks Send, after checking the form is for the tester's number and has no blanks left.
-  // [test] function autoSend(phone) {
-    // [test] const sends = [...document.querySelectorAll("button")].filter((b) => /^send$/i.test(txt(b)) && seen(b) && !b.disabled);
-    // [test] if (sends.length !== 1) stop("Couldn't tell which Send button to use. Check the message and click Send.");
-    // [test] let form = sends[0];
-    // [test] while (form && !/select message template/i.test(txt(form))) form = form.parentElement;
-    // [test] const to = form && [...form.querySelectorAll(".ember-basic-dropdown-trigger")].some((e) => digits(txt(e)) === phone);
-    // [test] if (!to) stop("The message isn't addressed to the test number, so it wasn't sent.");
-    // [test] if (/add placeholder/i.test(txt(form))) stop("The message still has blanks, so it wasn't sent.");
-    // [test] sends[0].click();
-  // [test] }
+  // Clicks Send, after checking the form is for this courier's number and has no blanks left.
+  function clickSend(phone) {
+    const sends = [...document.querySelectorAll("button")].filter((b) => /^send$/i.test(txt(b)) && seen(b) && !b.disabled);
+    if (sends.length !== 1) stop("Couldn't find Freshchat's Send button, so the message wasn't sent.");
+    let form = sends[0];
+    while (form && !/select message template/i.test(txt(form))) form = form.parentElement;
+    const to = form && [...form.querySelectorAll(".ember-basic-dropdown-trigger")].some((e) => digits(txt(e)) === phone);
+    if (!to) stop("The message isn't addressed to the courier's number, so it wasn't sent.");
+    if (/add placeholder/i.test(txt(form))) stop("The message still has blanks, so it wasn't sent.");
+    sends[0].click();
+  }
+
+  // The last check, on exactly what is about to leave the browser. Freshchat has once sent
+  // "[Add placeholder]" although the form looked complete. Returns what's wrong, or "".
+  function wrongIn(body, phone) {
+    const plain = (s) => { const t = document.createElement("textarea"); t.innerHTML = String(s); return t.value.replace(/\s+/g, " ").trim(); };
+    const texts = [];
+    const walk = (o) => { if (typeof o === "string") texts.push(plain(o)); else if (o && typeof o === "object") Object.values(o).forEach(walk); };
+    try { walk(JSON.parse(body)); } catch (e) { return "Quiqi couldn't check the message"; }
+    if (!body.includes(phone)) return "The message wasn't addressed to the courier";
+    if (texts.some((t) => /add placeholder/i.test(t))) return "Freshchat left a blank in the message";
+    if (job.values.some((v) => !texts.includes(plain(v)))) return "Freshchat changed the details in the message";
+    return "";
+  }
 
   // Sending makes Freshchat ask its server to create the conversation, with the message and the
   // properties (Resolved included) in that one request. The page itself doesn't move on afterwards,
   // so watch the request: once the server accepts it, the message is sent.
-  function watchSend(phone) {
+  function sendAndWatch(phone) {
     const MANUAL = "Set Status, User, Type and Group by hand.";
     const resolvedId = String((optionFor(field("status"), "Resolved") || {}).value);
     let seenIt = false;
+    // Returns false to stop the message before it leaves the browser.
     window.__quiqiOnCreate = (body, answer) => {
-      if (seenIt || !body.includes(phone)) return;
+      if (seenIt) return true;
       seenIt = true;
+      const wrong = wrongIn(body, phone);
+      if (wrong) {
+        cover("");
+        say(wrong + ", so it wasn't sent.", "bad");
+        state({ step: "stopped", error: wrong + ", so it wasn't sent. Click Send to try again." });
+        return false;
+      }
       state({ step: "sending" });
       finish(body, answer).catch(() => ({ step: "unsure" })).then((s) => { cover(""); state(s); });
+      return true;
     };
     if (!window.__quiqiHooked) {
       window.__quiqiHooked = true;
@@ -190,17 +213,16 @@ window.__quiqiCourier = async (job) => {
       XMLHttpRequest.prototype.send = function (body) {
         if (/\/conversation\/create\b/.test(this.__quiqiUrl) && window.__quiqiOnCreate) {
           const answer = new Promise((r) => this.addEventListener("loadend", () => r(this.status)));
-          window.__quiqiOnCreate(String(body), answer);
+          if (!window.__quiqiOnCreate(String(body), answer)) return undefined;
         }
         return send.apply(this, arguments);
       };
     }
-    state({ step: "waiting" });
-    // [test] if (job.autoSend) {
-      // [test] cover("Sending…");
-      // [test] autoSend(phone);
-      // [test] sleep(15000).then(() => { if (!seenIt) { cover(""); say("Couldn't see the message being sent. Check it here.", "bad"); state({ step: "unsure" }); } });
-    // [test] }
+    // [manual] state({ step: "waiting" }); // instead of the next 4 lines
+    state({ step: "sending" });
+    cover("Sending…");
+    clickSend(phone);
+    sleep(15000).then(() => { if (!seenIt) { cover(""); say("Couldn't see the message being sent. Check it here.", "bad"); state({ step: "unsure" }); } });
 
     async function finish(body, answer) {
       const status = await Promise.race([answer, sleep(45000)]);
@@ -233,15 +255,14 @@ window.__quiqiCourier = async (job) => {
 
   try {
     let { failed, phone } = await fill();
-    // [test] if (job.autoSend && !propertiesRight()) {
-      // [test] failed = await setProperties();
-      // [test] if (!propertiesRight()) stop("Couldn't set " + (failed.join(", ") || "Resolved") + ", so the message wasn't sent. Try again.");
-    // [test] }
-    watchSend(phone);
-    // [test] if (job.autoSend) return { ok: true };
-    cover("");
-    if (failed.length) say("Message ready: check it and click Send. Couldn't set " + failed.join(", ") + " yet.");
-    else say("Message ready: check it and click Send. Quiqi then marks it Resolved.");
+    if (!propertiesRight()) {
+      failed = await setProperties();
+      if (!propertiesRight()) stop("Couldn't set " + (failed.join(", ") || "Resolved") + ", so the message wasn't sent. Try again.");
+    }
+    sendAndWatch(phone);
+    // [manual] cover("");
+    // [manual] if (failed.length) say("Message ready: check it and click Send. Couldn't set " + failed.join(", ") + " yet.");
+    // [manual] else say("Message ready: check it and click Send. Quiqi then marks it Resolved.");
     return { ok: true };
   } catch (e) {
     cover("");

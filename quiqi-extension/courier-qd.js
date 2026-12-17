@@ -1,7 +1,7 @@
 // "Message courier" on Quiqdash order pages (v0.19).
 // Reads the courier, the customer and the addresses from the order's /ops page, lets the agent pick
 // one of the WhatsApp templates of the RIDER number and check the details, then asks background.js to
-// open a new Freshchat conversation with that template filled in. It never sends the message.
+// send it from Freshchat, in a hidden tab. Nothing is sent until the agent clicks Send in the popup.
 
 const QQCourier = (() => {
   const esc = (s) => QQRender.esc(s);
@@ -203,7 +203,7 @@ const QQCourier = (() => {
       // [test] if (!p) return;
       // [test] const n = document.createElement("div");
       // [test] n.className = "note";
-      // [test] n.textContent = "🧪 Test mode: calls and messages go to " + p + ", not the courier. Messages are sent automatically.";
+      // [test] n.textContent = "🧪 Test mode: calls and messages go to " + p + ", not the courier.";
       // [test] pop.querySelector(".qq").prepend(n);
       // [test] ready();
     // [test] });
@@ -228,8 +228,9 @@ const QQCourier = (() => {
       go.disabled = busy || !t || missing().length > 0;
       callBtn.disabled = calling;
       if (busy || !t) return;
-      say(missing().length ? "Just add: " + missing().map((i) => i.dataset.k.toLowerCase()).join(", ") + "." : "Opens Freshchat with everything ready. Press Send there once more.");
-      // [test] if (test && !missing().length) say("Sends to your own number straight away.");
+      say(missing().length ? "Just add: " + missing().map((i) => i.dataset.k.toLowerCase()).join(", ") + "." : "Send goes straight to " + (d.courier || "the courier") + " on WhatsApp.");
+      // [manual] if (!missing().length) say("Opens Freshchat with everything ready. Press Send there once more.");
+      // [test] if (test && !missing().length) say("Send goes straight to your own number.");
     };
     const close = () => { if (!busy) closePopup(root); };
 
@@ -280,29 +281,33 @@ const QQCourier = (() => {
       const values = inputs().map((i) => i.value.replace(/\s+/g, " ").trim());
       let who = d.courier || "the courier";
       busy = true; go.disabled = true; inputs().forEach((i) => { i.disabled = true; });
-      let auto = false, r = null;
+      let r = null;
       try {
         if (port && warmTab) port.postMessage({ keep: true });
         // [test] await testRead;
-        // [test] if (test) { auto = true; who = test; }
-        scene("going", auto ? "Sending your message…" : "Getting Freshchat ready…", t.label + " · " + who);
-        say(auto ? "You can call while it's sending." : "");
+        // [test] if (test) who = test;
+        scene("going", "Sending your message…", t.label + " · " + who);
+        say("You can call while it's sending.");
+        // [manual] scene("going", "Getting Freshchat ready…", t.label + " · " + who);
+        // [manual] say("");
         const job = { type: "qq-message-courier", phone: d.phone, template: t.id, values, tabId: port ? warmTab : null };
-        // [test] if (test) Object.assign(job, { phone: test, autoSend: true });
+        // [test] if (test) Object.assign(job, { phone: test, test: true });
         r = await chrome.runtime.sendMessage(job);
       } catch (err) { r = { ok: false, error: failText(err) }; }
       cool(); // the tab is in use now: a second try opens a new one
       if (!r || !r.ok) { toForm((r && r.error) || "Couldn't open Freshchat."); return; }
-      if (!auto) { scene("going", "Press Send in Freshchat", "Quiqi brings you back here once it's sent"); busy = false; say(""); }
+      // [manual] scene("going", "Press Send in Freshchat", "Quiqi brings you back here once it's sent"); busy = false; say("");
       // Ask Freshchat's tab how it's going until it's settled.
-      const end = Date.now() + (auto ? 75000 : 15 * 60000);
+      const end = Date.now() + 75000;
+      // [manual] const end = Date.now() + 15 * 60000;
       let s = null;
       while (here() && Date.now() < end) {
-        try { s = await chrome.runtime.sendMessage({ type: "qq-courier-status", tabId: r.tabId, auto }); } catch (err) { s = { step: "gone" }; }
-        if (s && /^(sent|unsure|gone)$/.test(s.step)) break;
+        try { s = await chrome.runtime.sendMessage({ type: "qq-courier-status", tabId: r.tabId }); } catch (err) { s = { step: "gone" }; }
+        if (s && /^(sent|stopped|unsure|gone)$/.test(s.step)) break;
         await new Promise((res) => setTimeout(res, 700));
       }
       if (!here()) return;
+      if (s && s.step === "stopped") { toForm(s.error); return; }
       if (s && s.step === "sent") result("sent", "Message sent!", t.label + " · " + who + (s.resolved ? " · marked Resolved" : " · not marked Resolved: do it in Freshchat"), s.resolved ? null : r.tabId);
       else result("unsure", "Not sure it was sent", "Check Freshchat before you send it again.", s && s.step === "gone" ? null : r.tabId);
     };
